@@ -1,0 +1,8 @@
+state/
+logs/
+__pycache__/
+*.pyc
+*.stackdump
+
+# Local README backups (not published)
+README_local.md

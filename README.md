@@ -1,0 +1,47 @@
+# a2a_public — Herdr 上的 Agent-to-Agent 引擎、角色與角色草稿
+
+一個 repo 放全部：
+
+| 資料夾 | 內容 |
+|---|---|
+| `base/` | A2A 引擎（`bin/a2a.py`）、`BASE_AGENT.md`、`create_role_guide.md`、`ROLE_REVIEW.md`、架構與 Linux 安裝說明（`base/docs_v3/claude/`） |
+| `roles/intern/` | 基礎角色，也是所有新角色的範本（已登記） |
+| `roles/coach/` | 草稿（未登記） |
+| `role_draft/` | PM 實驗框架的角色草稿與設計文件；從這裡依 `base/create_role_guide.md` 建角色 |
+
+## 開始
+
+- Linux（公司）：`base/docs_v3/claude/INSTALL_company_linux.html`
+- 架構：`base/docs_v3/claude/ARCHITECTURE_v3.html`
+- 引擎指令：`base/README.md`；intern 的 5 分鐘上手：`roles/intern/README.md`
+
+```bash
+git clone <這個 repo> ~/a2a && cd ~/a2a
+pip install pyyaml
+python base/bin/a2a.py roles        # intern 一行，沒有 MISSING / DIRTY
+```
+
+`base/registry.yaml` 用相對路徑（`../roles/intern`），換機器不用改；`base/a2a.config.yaml` 是機器設定，照 Linux 安裝說明改。
+
+## 新角色
+
+```bash
+a2a new-role <名稱>                 # 從 intern 建在 roles/<名稱>/，commit 進這個 repo，自動登記
+```
+
+然後照 `base/create_role_guide.md` 把 `role_draft/` 裡的草稿變成角色包。
+引擎只看「角色自己資料夾」的 commit 與改動（版本 sha、執行中保護都按資料夾分開），所以多個角色放在同一個 repo 不會互相干擾。
+
+## 公司內部（GitLab）
+
+GitHub 上的這個 repo 是上游，GitLab 是公司內的副本；公司內的修改不回傳。
+
+```bash
+git clone https://github.com/signor0810/a2a_public.git a2a && cd a2a
+git remote rename origin github
+git remote add origin <GitLab 專案 URL>
+git push -u origin main
+# 之後更新：git pull github main && git push origin main
+```
+
+避免合併衝突：公司不改 `base/`（要改就在上游改）；公司自己的角色用不重複的名字放在 `roles/`。

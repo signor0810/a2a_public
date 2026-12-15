@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+*.stackdump
+.DS_Store
+# Local README backups (not published)
+README_local.md

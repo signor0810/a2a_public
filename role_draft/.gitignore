@@ -1,0 +1,10 @@
+# Old backups, archives and crash dumps stay out of version control
+2_pm_design/_old/
+_backup_*/
+*.zip
+*.stackdump
+__pycache__/
+.gstack/
+
+# Local README backups (not published)
+README_local.md
