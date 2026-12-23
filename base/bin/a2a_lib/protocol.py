@@ -460,7 +460,7 @@ def launch(run, meta, agent_key, model, direction):
     try:
         sid = adapter.prepare_session(cwd)
         eng = engine_skills(yaml.safe_load((snap / "role.yaml").read_text(encoding="utf-8")))
-        ctx = adapter.prepare_workspace(cwd, snap, mcp, assets, CFG.get("vars") or {}, perm, model=model, engine_skills=eng)
+        ctx = adapter.prepare_workspace(cwd, snap, mcp, assets, CFG.get("vars") or {}, perm, model=model, engine_skills=eng, env=extra_env)
     except OSError as e:
         meta.update(update_meta(run, lambda m: m.update({"status": "launch_failed"})))
         journal(run, f"[a2a] 準備執行工作目錄失敗：{e}")

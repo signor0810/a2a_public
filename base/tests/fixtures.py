@@ -402,9 +402,10 @@ class IsolatedA2A:
         if str(BIN_DIR) not in sys.path:
             sys.path.insert(0, str(BIN_DIR))
 
-        env_backup = {k: os.environ.get(k) for k in ("A2A_ROOT", "HERDR_PANE_ID", "A2A_NO_RING", "A2A_DRY_HERDR")}
+        env_backup = {k: os.environ.get(k) for k in ("A2A_ROOT", "HERDR_PANE_ID", "A2A_NO_RING", "A2A_DRY_HERDR", "CLAUDE_CONFIG_DIR")}
         os.environ["A2A_ROOT"] = str(self.root)
         os.environ["HERDR_PANE_ID"] = herdr_pane
+        os.environ["CLAUDE_CONFIG_DIR"] = str(self.tmp / "claude_home")  # never read the real user settings
         os.environ.pop("A2A_NO_RING", None)
         os.environ.pop("A2A_DRY_HERDR", None)
 

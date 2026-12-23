@@ -1,4 +1,6 @@
 """Claude Code adapter."""
+import json
+import os
 from pathlib import Path
 
 from a2a_lib.adapters import AgentAdapter
@@ -37,6 +39,46 @@ class ClaudeAdapter(AgentAdapter):
             "item": '"Edit({pat_claude})"',
         },
     }
+
+    def user_settings(self, env=None):
+        """The user's own settings.json ({} when missing or broken). Read only."""
+        d = (env or {}).get("CLAUDE_CONFIG_DIR") or os.environ.get("CLAUDE_CONFIG_DIR")
+        f = (Path(d) if d else Path.home() / ".claude") / "settings.json"
+        try:
+            data = json.loads(f.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def carried_settings(self, env=None):
+        """`--setting-sources project,local` leaves the user settings out. A worker still needs two of
+        them, and only these are copied: the user's own acceptance of bypass mode (never set by the
+        engine itself) and Herdr's SessionStart hook, which reports the session id."""
+        user = self.user_settings(env)
+        out = {}
+        if user.get("skipDangerousModePermissionPrompt") is True:
+            out["skipDangerousModePermissionPrompt"] = True
+        groups = []
+        try:
+            for g in user["hooks"]["SessionStart"]:
+                keep = [h for h in g["hooks"] if "herdr-agent-state" in str(h.get("command", ""))]
+                if keep:
+                    groups.append({**g, "hooks": keep})
+        except (KeyError, TypeError, AttributeError):
+            pass
+        if groups:
+            out["hooks"] = {"SessionStart": groups}
+        return out
+
+    def _write_session_files(self, cwd, sub):
+        super()._write_session_files(cwd, sub)
+        extra = self.carried_settings(self.env)
+        if not extra:
+            return
+        f = Path(cwd) / ".a2a" / "claude_settings.json"
+        data = json.loads(f.read_text(encoding="utf-8"))
+        data.update(extra)  # permissions.deny is merged into this file afterwards
+        f.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
     def inherit_markers(self):
         return [".claude", "CLAUDE.md"]

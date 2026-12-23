@@ -228,6 +228,68 @@ class IsolationTests(Base):
         self.assertFalse((self.fx.tmp / "nowhere").exists())
 
 
+class CarriedSettingsTests(Base):
+    """Only two items of the user's claude settings reach a worker."""
+
+    HOOK = {"type": "command", "command": "powershell -File C:/x/herdr-agent-state.ps1"}
+
+    def run_with(self, user_text):
+        home = self.fx.tmp / "claude_home"
+        if user_text is not None:
+            write(home / "settings.json", user_text)
+        with self.fx.activate() as a2a:
+            run = Path(json.loads(self.cli(a2a, "call", "intern", "--file", str(self.task)))["run_dir"])
+            doctor = json.loads(self.cli(a2a, "doctor"))
+        meta = json.loads((run / "meta.json").read_text(encoding="utf-8"))
+        got = json.loads((Path(meta["ws"]) / ".a2a" / "claude_settings.json").read_text(encoding="utf-8"))
+        self.assertTrue(got["permissions"]["deny"])
+        if user_text is not None:
+            self.assertEqual((home / "settings.json").read_text(encoding="utf-8"), user_text)
+        return got, any("skipDangerousModePermissionPrompt" in w for w in doctor["warnings"])
+
+    def test_true_is_copied(self):
+        got, warned = self.run_with(json.dumps({"skipDangerousModePermissionPrompt": True}))
+        self.assertIs(got["skipDangerousModePermissionPrompt"], True)
+        self.assertFalse(warned)
+
+    def test_false_is_not_written(self):
+        got, warned = self.run_with(json.dumps({"skipDangerousModePermissionPrompt": False}))
+        self.assertEqual(set(got), {"permissions"})
+        self.assertTrue(warned)
+
+    def test_missing_file(self):
+        got, warned = self.run_with(None)
+        self.assertEqual(set(got), {"permissions"})
+        self.assertTrue(warned)
+
+    def test_broken_json(self):
+        got, warned = self.run_with("{not json")
+        self.assertEqual(set(got), {"permissions"})
+        self.assertTrue(warned)
+
+    def test_other_hooks_and_settings_stay_out(self):
+        other = {"type": "command", "command": "python other.py"}
+        got, _ = self.run_with(json.dumps({
+            "model": "opus", "env": {"X": "1"}, "permissions": {"allow": ["Bash"], "deny": ["Read"]},
+            "hooks": {"SessionStart": [{"matcher": "*", "hooks": [other, self.HOOK]}, {"hooks": [other]}],
+                      "Stop": [{"hooks": [self.HOOK]}]},
+        }))
+        self.assertEqual(got["hooks"], {"SessionStart": [{"matcher": "*", "hooks": [self.HOOK]}]})
+        self.assertEqual(set(got), {"permissions", "hooks"})
+        self.assertNotIn("allow", got["permissions"])
+        self.assertNotIn("Read", got["permissions"]["deny"])
+
+    def test_config_dir_of_the_profile_wins(self):
+        mine = self.fx.tmp / "profile_dir"
+        write(mine / "settings.json", '{"skipDangerousModePermissionPrompt": true}')
+        with self.fx.activate():
+            from a2a_lib.adapters import get_adapter
+
+            ad = get_adapter("claude")
+            self.assertEqual(ad.carried_settings(), {})
+            self.assertTrue(ad.carried_settings({"CLAUDE_CONFIG_DIR": str(mine)}))
+
+
 class DevCommandTests(Base):
     """A4."""
 

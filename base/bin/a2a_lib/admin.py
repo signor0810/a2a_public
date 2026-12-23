@@ -445,7 +445,7 @@ def _doctor_agent(agent_key, cwd_mode_override=None, profile_override=None):
 
     cwd = run_dir if cwd_mode == "run" else ws_base
     dummy_mcp = {"doctor-dummy": {"command": "python", "args": ["-c", "import time; time.sleep(0.1)"]}} if caps["supports_mcp"] else {}
-    ctx = adapter.prepare_workspace(cwd, snap_dir, dummy_mcp, {}, CFG.get("vars") or {}, "auto", model=None)
+    ctx = adapter.prepare_workspace(cwd, snap_dir, dummy_mcp, {}, CFG.get("vars") or {}, "auto", model=None, env=extra_env)
     sid = adapter.prepare_session(cwd)
     ctx["session_id"] = sid
     agent_cfg = (CFG.get("agents") or {}).get(agent_key, {})
@@ -671,6 +671,16 @@ def cmd_doctor(a):
         vars_status[k] = {"value": v, "exists": exists}
         if not exists:
             warnings.append(f"vars.{k} 路徑不存在：{v}")
+
+    claude_cfg = (CFG.get("agents") or {}).get("claude")
+    if claude_cfg is not None:
+        claude = get_adapter("claude")
+        env = claude.build_env(claude_cfg.get("profile") or "default", CFG.get("vars") or {})
+        if claude.user_settings(env).get("skipDangerousModePermissionPrompt") is not True:
+            warnings.append(
+                "claude 使用者設定沒有 skipDangerousModePermissionPrompt: true：permission_mode=auto 的 worker "
+                "會停在 Bypass Permissions 警告畫面。請在這台機器自己開一次 "
+                "`claude --dangerously-skip-permissions` 並接受。")
 
     role_vars_status = {}
     for r in (registry().get("roles") or {}):

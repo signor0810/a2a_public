@@ -86,6 +86,7 @@ def profile_problem(profile, env):
 class AgentAdapter:
     key = ""
     DEFAULTS = {}
+    env = {}
 
     def cfg(self):
         c = CFG.get("agents", {}).get(self.key)
@@ -243,7 +244,8 @@ class AgentAdapter:
                 items.append(json.loads(fill(tmpl, _deny_subs(p.as_posix()))))
         self._add_deny(cwd, spec["file"], spec["key"], items)
 
-    def prepare_workspace(self, cwd, role_snap, mcp, ro_assets, vars_cfg, perm, model=None, engine_skills=None):
+    def prepare_workspace(self, cwd, role_snap, mcp, ro_assets, vars_cfg, perm, model=None, engine_skills=None, env=None):
+        self.env = env or {}  # what build_env gave for this session's profile
         skills = self.sync_native_skills(role_snap, cwd, engine_skills)
         sub = self._substitutions(cwd, model, perm)
         self._write_session_files(cwd, sub)
