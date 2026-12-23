@@ -10,7 +10,7 @@ if _BIN not in sys.path:
 
 from a2a_lib.evolve import cmd_new_role
 from a2a_lib.admin import (  # noqa: E402
-    cmd_prune,
+    cmd_dev, cmd_prune,
     cmd_doctor, cmd_history, cmd_usage, cmd_install_role, cmd_roles, cmd_setup, cmd_team,
 )
 from a2a_lib.protocol import (  # noqa: E402
@@ -140,6 +140,13 @@ def main():
     p.add_argument("--from", dest="from_role", help="role to copy (default: intern)")
     p.add_argument("--at", help="package location (default: <roles_root>/<name>)")
     p.set_defaults(fn=cmd_new_role)
+
+    p = sub.add_parser("dev", help="interactive development session in a role package (same isolation as a worker)")
+    p.add_argument("role")
+    p.add_argument("--agent", choices=["claude", "agy"], help="default: the role's runtime.default.agent")
+    p.add_argument("--model")
+    p.add_argument("--print", dest="print_only", action="store_true", help="only print the command and skills")
+    p.set_defaults(fn=cmd_dev)
 
     p = sub.add_parser("history", help="review table of one role's runs")
     p.add_argument("role")

@@ -1,0 +1,7 @@
+project projTest  (<TMP>/projTest/a2a_team.yaml)
+  stock_data_collector   v6 <SHA>  claude/sonnet      MCP 資產×2 <TMP>/scratch/stock_data_collector_temp
+  reporter               v3 <SHA>  claude/sonnet      <TMP>/scratch/reporter_temp
+    vars: share_repo=<TMP>/vars/share_repo (role default), internal_share_dir=<TMP>/vars/internal_share (role default), libreoffice=null (role default), poppler=<TMP>/vars/poppler (role default)
+  intern                 v1 <SHA>  claude/sonnet      <TMP>/scratch/intern_temp
+  runner                 v2 <SHA>  agy/default        <TMP>/scratch/runner_temp
+  researcher             v1 <SHA>  claude/sonnet      <TMP>/scratch/researcher_temp

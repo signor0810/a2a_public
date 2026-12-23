@@ -1,0 +1,111 @@
+{
+  "agent": "stock_data_colle-000003",
+  "assets": {
+    "facts_db": {
+      "desc": "DB",
+      "fingerprint": "file:<SIZE>:<MTIME>",
+      "path": "<TMP>/roles/stock_data_collector/assets/facts.sqlite",
+      "write": true
+    },
+    "facts_tool": {
+      "desc": "tool",
+      "fingerprint": "dir:<N>:<SIZE>:<MTIME>",
+      "path": "<TMP>/roles/stock_data_collector/assets/bin",
+      "write": false
+    }
+  },
+  "attempts": [
+    {
+      "agent": "claude",
+      "agent_name": "stock_data_colle-000003",
+      "command": "claude --model sonnet --dangerously-skip-permissions --setting-sources project,local --strict-mcp-config --settings <TMP>/scratch/stock_data_collector_temp/.a2a/claude_settings.json --mcp-config <TMP>/scratch/stock_data_collector_temp/.a2a/claude_mcp.json",
+      "cwd": "<TMP>/scratch/stock_data_collector_temp",
+      "ended": "2026-12-06T12:00:00+08:00",
+      "model": "sonnet",
+      "n": 1,
+      "outcome": "completed",
+      "pane": "w1:p1",
+      "session_file": "<TMP>/scratch/stock_data_collector_temp/20261206-120000_claude-sonnet_0001/sessions/a1_claude_sess-w1_p1.jsonl",
+      "session_id": "sess-w1_p1",
+      "started": "2026-12-06T12:00:00+08:00"
+    }
+  ],
+  "budget": {
+    "max_children": 6,
+    "max_tree_runs": 15,
+    "max_tree_wall_s": 3600
+  },
+  "caller": {
+    "pane": "w0:p1",
+    "role": null,
+    "run": null
+  },
+  "children": [],
+  "closed": "2026-12-06T12:00:00+08:00",
+  "created": "2026-12-06T12:00:00+08:00",
+  "cursor": {
+    "callee": 2,
+    "caller": 2
+  },
+  "depth": 1,
+  "duration_s": 0,
+  "engine": "5.1.0",
+  "feedback_rounds": 0,
+  "human_interventions": 0,
+  "mcp_servers": [
+    "twse-local"
+  ],
+  "msg_seq": 2,
+  "pane": "w1:p1",
+  "parent_run": null,
+  "path": "<TMP>/scratch/stock_data_collector_temp/20261206-120000_claude-sonnet_0001",
+  "pending": [],
+  "project": "projTest",
+  "protocol": 3,
+  "result_meta": {
+    "revision": 0,
+    "run_id": "stock",
+    "status": "succeeded"
+  },
+  "reviewed": false,
+  "role": "stock_data_collector",
+  "role_dirty": false,
+  "role_sha": "<SHA>",
+  "role_snapshot": "<TMP>/scratch/stock_data_collector_temp/20261206-120000_claude-sonnet_0001/role",
+  "role_version": 6,
+  "run_id": "stock_data_collector/20261206-120000_claude-sonnet_0001",
+  "status": "closed",
+  "team": "<TMP>/projTest/a2a_team.yaml",
+  "updated": "2026-12-06T12:00:00+08:00",
+  "usage": {
+    "attempts": [
+      {
+        "agent": "claude",
+        "cache_create": 0,
+        "cache_read": 0,
+        "calls": 0,
+        "input": 0,
+        "kind": "claude",
+        "model": "sonnet",
+        "models": [],
+        "n": 1,
+        "output": 0,
+        "peak_context": 0,
+        "source": "<TMP>/scratch/stock_data_collector_temp/20261206-120000_claude-sonnet_0001/sessions/a1_claude_sess-w1_p1.jsonl",
+        "status": "ok"
+      }
+    ],
+    "total": {
+      "cache_create": 0,
+      "cache_read": 0,
+      "calls": 0,
+      "input": 0,
+      "models": [],
+      "output": 0,
+      "peak_context": 0
+    }
+  },
+  "vars": {},
+  "verdict": "accepted",
+  "ws": "<TMP>/scratch/stock_data_collector_temp"
+}

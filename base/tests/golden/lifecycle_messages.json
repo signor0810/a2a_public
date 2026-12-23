@@ -1,0 +1,22 @@
+[
+  {
+    "delivered": true,
+    "dir": "down",
+    "file": "msgs/001-task.md",
+    "from": "caller",
+    "seq": 1,
+    "to": "stock_data_collector",
+    "ts": "2026-12-06T12:00:00+08:00",
+    "type": "task"
+  },
+  {
+    "delivered": null,
+    "dir": "up",
+    "file": "msgs/002-result.md",
+    "from": "stock_data_collector",
+    "seq": 2,
+    "to": "caller",
+    "ts": "2026-12-06T12:00:00+08:00",
+    "type": "result"
+  }
+]

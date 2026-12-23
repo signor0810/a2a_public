@@ -13,16 +13,16 @@ import yaml
 
 from a2a_lib import budget as bg
 from a2a_lib import herdr as herdr_mod
-from a2a_lib.adapters import get_adapter
+from a2a_lib.adapters import get_adapter, profile_problem
 from a2a_lib.herdr import (
     agent_gone, agent_info, agent_state, herdr, live_panes, notify, prompt_confirmed, ring, screen,
 )
 from a2a_lib.store import (
-    ACTIVE, ASSETS_DIR, CFG, REPLY_STATUS, ROOT, TOOL, active_cache_age_s, active_run_paths, active_runs_add,
+    ACTIVE, CFG, REPLY_STATUS, ROOT, TOOL, active_cache_age_s, active_run_paths, active_runs_add,
     active_runs_remove, add_message_locked, all_runs, append_ws_index, asset_fingerprint, atomic_write_json,
     atomic_write_text, body_from, clear_pane_run, die, find_team, git, index_add, init_meta, journal,
     last_activity, list_notify_projects, load_meta, load_team, locked, my_run, now, parse_front_matter,
-    parse_var_args, pkg_state, read_events, read_index, read_master_pane, record_master_pane,
+    parse_var_args, pkg_state, stash_pkg, SNAPSHOT_SKIP_TOP, read_events, read_index, read_master_pane, record_master_pane,
     register_notify_project, registry, reindex_active_runs, resolve_role_vars, resolve_run, role_assets, role_cfg, engine_skills,
     role_mcp, role_model, role_pkg, role_ws, run_label, scan_ancestors, set_log_run, update_meta,
     write_events,
@@ -33,7 +33,7 @@ ENGINE_SKILL_NAMES = ("a2a",)  # provided by the engine (base/skills/); a role's
 
 
 def snapshot(role, dest):
-    """Copy the role package (without .git, assets/ and engine-provided skills) to <run>/role/."""
+    """Copy the role package (without SNAPSHOT_SKIP_TOP and engine-provided skills) to <run>/role/."""
     pkg = role_pkg(role)
     sha, dirty = pkg_state(pkg)
     ver = role_cfg(role).get("version")
@@ -47,7 +47,7 @@ def snapshot(role, dest):
             tmp,
             ignore=lambda d, names: [
                 n for n in names
-                if n == ".git" or (n == ASSETS_DIR and Path(d) == pkg) or (n in ENGINE_SKILL_NAMES and Path(d) == pkg / "skills")
+                if n == ".git" or (n in SNAPSHOT_SKIP_TOP and Path(d) == pkg) or (n in ENGINE_SKILL_NAMES and Path(d) == pkg / "skills")
             ],
         )
         (tmp / ".a2a_snapshot.json").write_text(
@@ -194,8 +194,7 @@ def guard_check(run, meta, pkg_snapshot=None, seen_alerts=None):
         if st0 != "":
             kind = "dirty_before"
         elif mode == "stash_all" or (mode == "stash_self" and is_self):
-            rc, _ = git(pkg, "stash", "push", "--include-untracked", "-m", f"a2a-guard {meta['run_id']}", "--", ".")
-            restored = rc == 0
+            restored = stash_pkg(pkg, f"a2a-guard {meta['run_id']}")
             kind = "stashed" if restored else "dirty_before"
             if restored:
                 post_state = list(pkg_state(Path(pkg)))
@@ -453,6 +452,11 @@ def launch(run, meta, agent_key, model, direction):
     perm = rt.get("permission_mode", "auto")
     profile = rt.get("profile") or (CFG.get("agents") or {}).get(agent_key, {}).get("profile") or "default"
     extra_env = adapter.build_env(profile, CFG.get("vars") or {})
+    problem = profile_problem(profile, extra_env)
+    if problem:
+        meta.update(update_meta(run, lambda m: m.update({"status": "launch_failed"})))
+        journal(run, f"[a2a] {problem}")
+        return False, problem
     try:
         sid = adapter.prepare_session(cwd)
         eng = engine_skills(yaml.safe_load((snap / "role.yaml").read_text(encoding="utf-8")))

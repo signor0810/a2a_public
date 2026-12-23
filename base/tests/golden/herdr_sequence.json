@@ -1,0 +1,14 @@
+[
+  "pane split --direction right --cwd <TMP>/scratch/stock_data_collector_temp --no-focus --pane w0:p1 --env A2A_ROOT=<TMP>/base --env A2A_RUN_DIR=<TMP>/scratch/stock_data_collector_temp/20261206-120000_claude-sonnet_0001 --env A2A_ROLE=stock_data_collector",
+  "pane rename w1:p1 stock_data_collector·0001",
+  "pane run w1:p1 claude --model sonnet --dangerously-skip-permissions --setting-sources project,local --strict-mcp-config --settings <TMP>/scratch/stock_data_collector_temp/.a2a/claude_settings.json --mcp-config <TMP>/scratch/stock_data_collector_temp/.a2a/claude_mcp.json",
+  "agent list",
+  "pane read w1:p1 --source visible --lines 40",
+  "agent rename w1:p1 stock_data_colle-000003",
+  "agent prompt stock_data_colle-000003 [A2A] 你是 stock_data_collector。請讀 <TMP>/scratch/stock_data_collector_temp/20261206-120000_claude-sonnet_0001/BOOT.md 並照做。",
+  "agent get stock_data_colle-000003",
+  "agent get stock_data_colle-000003",
+  "agent get w0:p1",
+  "pane read w1:p1 --source recent-unwrapped --lines 5000",
+  "pane close w1:p1"
+]

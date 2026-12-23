@@ -1,0 +1,6 @@
+{
+  "agy": "agy --dangerously-skip-permissions --settings <TMP>/scratch/stock_data_collector_temp/.a2a/agy_settings.json",
+  "claude": "claude --model sonnet --dangerously-skip-permissions --setting-sources project,local --strict-mcp-config --settings <TMP>/scratch/stock_data_collector_temp/.a2a/claude_settings.json --mcp-config <TMP>/scratch/stock_data_collector_temp/.a2a/claude_mcp.json",
+  "cursor": "cursor-agent --trust --resume 11111111-2222-3333-4444-555555555555 --force --approve-mcps",
+  "opencode": "opencode -s ses_a2a2026120612000000000c --auto"
+}

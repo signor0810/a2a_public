@@ -16,7 +16,7 @@ purpose: >
 # 2. 工作區
 # ------------------------------------------------------------------
 # 獨立的暫存工作區（未設時改用 a2a.config.yaml 的 workspace_fallback/<role>_temp）
-workspace: D:/scratch/intern_temp
+workspace: D:/a2a_workspace_temp/intern_temp
 
 # ------------------------------------------------------------------
 # 3. MCP 設定（預設指向空的 mcp.json；需啟用時改寫 mcp.json 即可，範本見 mcp.json.example）

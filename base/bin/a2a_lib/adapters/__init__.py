@@ -71,6 +71,18 @@ def _deny_subs(p):
     }
 
 
+def profile_problem(profile, env):
+    """profile: minimal points the agent at its own config folder; a missing one would silently be an
+    empty, logged-out configuration, so refuse instead. -> error text or None."""
+    if profile != "minimal":
+        return None
+    missing = [v for v in env.values() if not Path(v).is_dir()]
+    if not missing:
+        return None
+    return (f"profile: minimal 的設定目錄不存在：{', '.join(missing)}（建立並登入該目錄，"
+            "或把 profile 改成 default）")
+
+
 class AgentAdapter:
     key = ""
     DEFAULTS = {}

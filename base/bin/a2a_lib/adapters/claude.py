@@ -9,14 +9,15 @@ class ClaudeAdapter(AgentAdapter):
     key = "claude"
     DEFAULTS = {
         "command_bin": "claude",
-        "command": "{command_bin} {model_arg} {perm_arg} --settings {ws}/.a2a/claude_settings.json {mcp_arg}",
+        "command": ("{command_bin} {model_arg} {perm_arg} --setting-sources project,local --strict-mcp-config "
+                    "--settings {ws}/.a2a/claude_settings.json {mcp_arg}"),
         "model_arg": "--model {model}",
         "perm_arg": {"ask": "", "auto": "--dangerously-skip-permissions"},
         "skills_dirs": [".claude/skills"],
         "mcp": {
             "file": ".a2a/claude_mcp.json",
             "format": "mcpServers",
-            "arg": "--mcp-config {mcp_file} --strict-mcp-config",
+            "arg": "--mcp-config {mcp_file}",
         },
         "session": {"id_from": "herdr", "copy": "{session_root}/{cwd_slug}/{session_id}.jsonl"},
         "session_files": {".a2a/claude_settings.json": '{"permissions": {"deny": []}}'},

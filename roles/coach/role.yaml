@@ -5,9 +5,9 @@ purpose: >
   讀某個角色的工作區 trace，找出反覆卡住、繞路的地方，每輪交 0–3 個有證據的改進提案和一頁報告
   （可以交 NO_ACTION）；替每個角色維護固定考題，用「過幾題」說明進步。自己不改任何角色包。
 can_call: [runner]              # 目標角色 evals ≥ 5 個時，用來重跑新舊版本比較
-workspace: D:/scratch/coach_temp
+workspace: D:/a2a_workspace_temp/coach_temp
 vars:
-  state_dir: D:/scratch/coach_temp/state   # 每個角色的考題、上一輪狀態、被退回的提案
+  state_dir: D:/a2a_workspace_temp/coach_temp/state   # 每個角色的考題、上一輪狀態、被退回的提案
 runtime:
   default: {agent: claude, model: opus}
   fallbacks: []

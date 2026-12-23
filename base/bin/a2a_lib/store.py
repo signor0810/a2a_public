@@ -45,6 +45,8 @@ SEND_TYPES = ["task", "answer", "feedback"]
 ACTIVE = {"starting", "working", "waiting_caller", "waiting_child", "needs_human", "stalled"}
 TEAM_FILE = "a2a_team.yaml"
 ASSETS_DIR = "assets"
+# Top-level entries of a role package that never enter a run: git data, assets and development files.
+SNAPSHOT_SKIP_TOP = (".git", ASSETS_DIR, "DEV.md", "DEV_PENDING.md", "_improve", ".claude", ".agents")
 
 _log_run = None
 _HOST = socket.gethostname()
@@ -300,14 +302,52 @@ def git(pkg, *args):
     return p.returncode, (p.stdout or "") + (p.stderr or "")
 
 
-def pkg_state(pkg):
+def _dev_excludes(names):
+    return [f":(exclude){n}" for n in names if n != ".git"]
+
+
+def stash_pkg(pkg, message):
+    """git stash the changes of one role package, leaving the development files (SNAPSHOT_SKIP_TOP) alone.
+
+    `git stash push -- . :(exclude)...` cannot be used: with an ignored folder among the excludes it
+    saves the stash, then fails without restoring the work tree (git 2.37). So the changed paths are
+    listed first and named one by one. They are unstaged before stashing because stash also fails on a
+    path that is already deleted in the index."""
+    def run(*args, stdin=None):
+        return subprocess.run(["git", "-C", str(pkg), *args], input=stdin, capture_output=True, text=True,
+                              encoding="utf-8")
+
+    def changed():
+        p = run("status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--", ".",
+                *_dev_excludes(SNAPSHOT_SKIP_TOP))
+        if p.returncode:
+            return []
+        return [f":(top,literal){e[3:]}" for e in p.stdout.split("\0") if e]
+
+    paths = changed()
+    if not paths:
+        return False
+    from_stdin = ("--pathspec-from-file=-", "--pathspec-file-nul")
+    if run("reset", "-q", *from_stdin, stdin="\0".join(paths)).returncode:
+        return False
+    paths = changed()
+    if not paths:
+        return True  # the only change was in the index
+    return run("stash", "push", "--include-untracked", "-m", message, *from_stdin,
+               stdin="\0".join(paths)).returncode == 0
+
+
+def pkg_state(pkg, skip=None):
     """(short sha or None, porcelain status text) of a role package.
+
+    Development files (SNAPSHOT_SKIP_TOP) do not count; pass skip=() to look at everything.
 
     Scoped to the package folder (pathspec "."), so it works both when the package is its own
     repo and when it is a subfolder of one repo holding base/ and roles/ (a2a_public layout):
     sha = last commit that touched this folder, status = changes inside this folder only."""
-    rc, sha = git(pkg, "log", "-1", "--format=%h", "--", ".")
-    _, st = git(pkg, "status", "--porcelain", "--", ".")
+    spec = [".", *_dev_excludes(SNAPSHOT_SKIP_TOP if skip is None else skip)]
+    rc, sha = git(pkg, "log", "-1", "--format=%h", "--", *spec)
+    _, st = git(pkg, "status", "--porcelain", "--", *spec)
     return ((sha.strip() or None) if rc == 0 else None), st.strip()
 
 
@@ -428,7 +468,7 @@ def asset_fingerprint(path):
         st = p.stat()
         return f"file:{st.st_size}:{int(st.st_mtime)}"
     if (p / ".git").exists():
-        sha, dirty = pkg_state(p)
+        sha, dirty = pkg_state(p, skip=())
         return f"git:{sha}" + ("-dirty" if dirty else "")
     n = size = newest = 0
     for root, _, files in os.walk(p):

@@ -1,5 +1,5 @@
 # a2a 全域設定（v3：只放這台機器的值；各家 CLI 行為與格式由 adapters/<agent>.py 負責）
-workspace_fallback: D:/scratch        # 角色沒設 workspace 時用 <這裡>/<role>_temp
+workspace_fallback: D:/a2a_workspace_temp # 角色沒設 workspace 時用 <這裡>/<role>_temp
 max_depth: 3                          # 呼叫鏈最多幾層（depth-0 不算）
 default_direction: right              # 新 worker pane 從 caller pane 往哪邊切
 launch_timeout_s: 90                  # 等 Herdr 認出 agent 的上限
@@ -62,11 +62,12 @@ agents:
     command_bin: claude
     session_root: D:/ClaudeData/projects
     cwd_mode: run
-    profile: minimal
+    profile: default                  # minimal = 用 vars.minimal_claude_dir；該目錄不存在時拒絕啟動
   agy:
     command_bin: agy
     session_root: D:/AppData_Moved/.gemini/antigravity-cli/conversations
     cwd_mode: run
+    # home_config: D:/AppData_Moved/.gemini/config   # 全域 skill 的設定目錄；不設＝找 HOME / USERPROFILE 下的 .gemini/config
   cursor:
     command_bin: D:/Tools/cursor-agent/bin/cursor-agent.cmd
     session_root: D:/Tools/cursor-agent/home/chats
