@@ -108,11 +108,13 @@ limits: {max_feedback_rounds: 3, idle_alert_min: 15}
 ### skills
 - `skills/<前綴>-<名稱>/SKILL.md`，`name` 和資料夾同名，`description` 寫「什麼時候用」。前綴避免和全域 skill 撞名。
 - 一個 skill 一件事；只是重述 `ROLE.md` 的不要建。不要建 `skills/a2a`。
+- 外來的 skill、程式先看授權**能不能公開再散布**（不能就不搬），LICENSE 跟著搬。
 - 外來的 skill 在最前面加 overrides（輸出只到 `work/`、不安裝套件、不開瀏覽器等人、失敗用 `a2a reply --type failed`），並在 `skills/VENDORED.md` 記來源、版本、授權、改了什麼。
 
 ### tools 與 `verify:`
 - 至少一支自我檢查工具接到 `verify:`；`a2a close --verdict accepted` 會先跑。
-- 第一個參數必須是角色包裡的檔案；佔位符只有 `{run}`、`{work}`；用 Python 寫（Windows、Linux 都能跑）；exit 0 = 過，不過要印原因。
+- 第一個參數必須是角色包裡的檔案；佔位符只有 `{run}`、`{work}`；用 Python 寫（Windows、Linux 都能跑）；exit 0 = 過，不過要印原因。要用到 var 的值就讀 `{run}/meta.json`。
+- `verify:` 是從角色包執行的：工具不要在自己旁邊寫任何東西（快取、`__pycache__`：`sys.dont_write_bytecode = True`），也不要有指向原資料夾的預設路徑。
 
 ### MCP、vars、資產
 - `mcp.json` 用標準格式，機器值用 `{變數}`，值放設定檔頂層 `vars`；不放金鑰。
@@ -166,6 +168,7 @@ a2a call <角色> --agent agy --text "列出你看得到的全部 skill 名稱�
    邊關邊存（`close --save-eval`）時，下一個 `close` 的守衛會把剛寫進角色包的 eval case 當成竄改而 stash 掉。
    eval case 會進公開 repo：存完打開 `evals/cases/` 看一遍；結果含主機、個資或本機路徑的 run 不要存。
    任務檔用 BASE_AGENT §8 的格式，挑你知道答案的小任務。
+   會寫到外面或連到真實系統的 var，驗收時用 `--var` 指到測試專案裡的假目標（假的發佈 repo、假的資料夾、`=null`）。
 5. 每個 run 確認：有 result 門鈴；`verify.json` 是 `ok: true`；產出只在 run 裡；沒有 violation 警報；`retro.md` 的問題已處理或列進回報。
 
 ## 10. 完成清單與回報

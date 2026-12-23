@@ -5,7 +5,7 @@
 | 資料夾 | 內容 |
 |---|---|
 | `base/` | 引擎（`bin/a2a.py`）與 worker 共同規範 |
-| `roles/` | 角色包；`intern` 是基礎角色也是新角色的起點，`coach` 是草稿 |
+| `roles/` | 角色包（清單見 [roles/DEV.md](roles/DEV.md)）；`intern` 是基礎角色也是新角色的起點 |
 | `docs/` | [架構](docs/ARCHITECTURE_v3.html)、[角色](docs/ARCHITECTURE_v3_roles.html)、[Linux 安裝](docs/INSTALL_company_linux.html) |
 | `role_draft/` | 歷史草稿，不更新 |
 
