@@ -36,4 +36,5 @@
 | [reporter](reporter/DEV.md) | 已登記 | 把材料做成 .html／.pptx，公開發佈要人同意 |
 | [travel_agent](travel_agent/DEV.md) | 已登記 | 行程規劃與驗證閘門 |
 | [dgx_maintainer](dgx_maintainer/DEV.md) | 已登記 | 桌機與本地模型主機的相容性、健康、更新評估（唯讀） |
+| [stock_data_collector](stock_data_collector/DEV.md) | 已登記 | 收集公開台股資料成 facts 檔（不解讀、不建議） |
 | [coach](coach/DEV.md) | 草稿，未登記 | 讀某個角色的 trace，提改進提案 |

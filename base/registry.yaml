@@ -8,3 +8,4 @@ roles:
   reporter: ../roles/reporter
   travel_agent: ../roles/travel_agent
   dgx_maintainer: ../roles/dgx_maintainer
+  stock_data_collector: ../roles/stock_data_collector
