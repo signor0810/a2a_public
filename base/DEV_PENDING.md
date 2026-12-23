@@ -12,6 +12,7 @@
 | E-4 | 2026-12-23 | 一張能力矩陣：每個 agent 實測支援哪些功能 | 未決定 |
 | E-5 | 2026-12-23 | 開呼叫樹時可以把深度上限收得比設定檔更緊 | 未決定 |
 | E-6 | 2026-12-23 | `trust_dialog.detect` 認不得「Trust this repository?」（工作區在 git repo 裡時出現），worker 會 `boot_failed` | 未決定 |
+| E-8 | 2026-12-23 | 同角色兩個已交件未結案的 run：先關一個並 `--save-eval`，關另一個時守衛把新的 eval case 當成竄改 stash 掉（`close` 只擋「進行中」的 run）。暫時做法：全部 `close` 完再 `save-eval` | 未決定 |
 
 ## 已排定
 

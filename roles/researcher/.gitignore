@@ -1,0 +1,10 @@
+.DS_Store
+__pycache__/
+# 角色資產：大型資料庫與工具，不進 git、不進快照（role.yaml assets）
+assets/
+# 開發用與大型檔案（不進 git）
+_improve/
+.claude/
+.agents/
+# review session 的暫存材料清單（不進 git）
+REVIEW.md

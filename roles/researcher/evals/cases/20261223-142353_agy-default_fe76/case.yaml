@@ -1,0 +1,10 @@
+from_run: researcher/20261223-142353_agy-default_fe76
+run_dir: D:/a2a_workspace_temp/researcher_temp/20261223-142353_agy-default_fe76
+role_version: 1
+role_sha: bb111d1
+verdict: accepted
+agent: agy
+model: null
+saved: '2026-12-23T14:27:07+08:00'
+note: inputs are referenced by absolute path in task.md; copy them here if they may
+  disappear
