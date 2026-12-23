@@ -1,0 +1,13 @@
+{
+  "collected_at": "2031-01-05T09:00:00+00:00",
+  "reachable": true,
+  "checks": {
+    "os": {"cmd": "cat /etc/os-release", "rc": 0, "ok": true, "output": "PRETTY_NAME=\"Example Linux 24.04\""},
+    "gpu_driver": {"cmd": "nvidia-smi --query-gpu=...", "rc": 0, "ok": true, "output": "Example GPU, 580.00.00, 100 MiB, 1000 MiB, 40"},
+    "disk": {"cmd": "df -h /", "rc": 0, "ok": true, "output": "Filesystem Size Used Avail Use% Mounted on\n/dev/example 1.8T 1.7T 90G 95% /"},
+    "memory": {"cmd": "free -h", "rc": 0, "ok": true, "output": "Mem: 100Gi total, 60Gi used, 40Gi available"},
+    "uptime": {"cmd": "uptime", "rc": 0, "ok": true, "output": "09:00:00 up 0 days, 0:29, load average: 0.10, 0.10, 0.10"},
+    "agent_app_version": {"cmd": "bash -lc 'hermes --version'", "rc": 0, "ok": true, "output": "v1.2.3"},
+    "desktop_app_version": {"cmd": "git -C <desktop_repo> describe --tags", "rc": 0, "ok": true, "output": "v1.2.2"}
+  }
+}

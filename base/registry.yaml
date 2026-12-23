@@ -7,3 +7,4 @@ roles:
   researcher: ../roles/researcher
   reporter: ../roles/reporter
   travel_agent: ../roles/travel_agent
+  dgx_maintainer: ../roles/dgx_maintainer
