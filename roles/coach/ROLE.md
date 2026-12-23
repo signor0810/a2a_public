@@ -10,7 +10,7 @@
 - 不為了交差硬擠提案：沒有夠格的就交 `NO_ACTION`，報告只寫一行。
 - 不把引擎或 caller 的問題寫成角色提案，那些另開轉交單。
 
-設計理由與參考專案見 `docs/DESIGN.md`；coach 自己的考題見 `docs/METRICS.md`。
+設計理由、參考專案和 coach 自己的考題在本角色的 `DEV.md`（給開發的人看，不進 run）。
 
 ## 輸入（由 task.md 指定）
 - 目標角色名稱、時間範圍（`--since` / `--until`，或「上次 review 之後」）

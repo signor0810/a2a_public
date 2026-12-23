@@ -3,7 +3,7 @@
 new-role     copy a registered role (default: intern) into a new package and register it
 
 The engine only copies files. Judging and rewriting a role happens in a separate review session
-(base/ROLE_REVIEW.md; material from `a2a history <role>`), never in the engine.
+(roles/_sop/ROLE_EVOLUTION_SOP.md; material from `a2a history <role>`), never in the engine.
 (`promote` and `review-pack` were removed 2026-12-13.)
 """
 import json
@@ -50,18 +50,9 @@ def _set_yaml_key(text, key, value_block):
     return text.rstrip("\n") + "\n" + value_block
 
 
-_SKELETON_DROP = ["skills/TEMPLATE_SKILL.md", "tools/tool_template.py", "mcp.json.example", "evals/_template"]
-
-
 def _skeleton(dest, name):
     """new-role from intern: keep intern's structure and role.yaml comments, but start ROLE.md /
-    LESSONS empty and drop intern's templates (2026-12-13: the 1_NEWS case needed 6+ manual clean-ups per role)."""
-    for rel in _SKELETON_DROP:
-        p = dest / rel
-        if p.is_dir():
-            shutil.rmtree(p)
-        elif p.exists():
-            p.unlink()
+    LESSONS empty."""
     (dest / "ROLE.md").write_text(f"""# {name}（第二層：角色）
 
 > 第一層（收發訊息、記錄、交件格式、retro）在 `BASE_AGENT.md`；這裡只寫這個角色**做什麼、怎麼做**。

@@ -4,3 +4,7 @@ __pycache__/
 .DS_Store
 # Local README backups (not published)
 README_local.md
+# 開發中間檔與開發 session 的設定（不進 git）
+_improve/
+.claude/
+.agents/

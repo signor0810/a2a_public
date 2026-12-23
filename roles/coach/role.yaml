@@ -1,5 +1,5 @@
 name: coach
-version: 2                      # 草稿：尚未登記到 registry.yaml，不能被呼叫
+version: 3                      # 草稿：尚未登記到 registry.yaml，不能被呼叫
 status: draft
 purpose: >
   讀某個角色的工作區 trace，找出反覆卡住、繞路的地方，每輪交 0–3 個有證據的改進提案和一頁報告

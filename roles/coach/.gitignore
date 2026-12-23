@@ -3,3 +3,8 @@ __pycache__/
 
 # Local README backups (not published)
 README_local.md
+# 開發用與大型檔案（不進 git）
+_improve/
+.claude/
+.agents/
+assets/

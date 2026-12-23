@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v8 (2026-12-23)
+- 工作區改到 `D:/a2a_workspace_temp/intern_temp`。
+- 移除 README、範本檔與 `evals/_template/`，內容併入 `DEV.md`；新增 `DEV.md`、`DEV_PENDING.md`；空資料夾用 `.gitkeep`。
+- `.gitignore` 補 `_improve/`、`.claude/`、`.agents/`。`ROLE.md` 沒有改。
+
 ## v7 (2026-12-15)
 - 移除 `a2a as intern`／`a2a as --end` 的說明（引擎 2026-12-13 已移除 `as`）：intern 一律由 `a2a call intern` 啟動；`ROLE.md` 的「兩種啟動模式」改成「怎麼被啟動」。
 - `role.yaml`：`purpose` 與資產註解同步（資產不存在時 `a2a call` 在派工前就拒絕，exit 2）。
