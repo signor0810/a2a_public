@@ -8,7 +8,7 @@ height_cm: null          # ★ 台灣場館門檻多用身高不用年齡（免�
 height_cm_asof: null     # YYYY-MM 量測月份。幼童身高變化快，過期的值不可用
 
 constraints:
-  nap: null              # "13:00-15:00" 或 null
+  nap: null              # "13:00-15:00"；確認不需要填 false；不知道填 null
   max_leg_minutes: null  # 單段移動上限（分），超過就要中停
   max_walk_minutes: null # 一次連續步行上限（分）
   walk_pace: normal      # slow | normal | fast

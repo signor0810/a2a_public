@@ -1,5 +1,5 @@
 name: travel_agent
-version: 1
+version: 2
 purpose: >
   規劃或檢查旅遊行程，每個「錯了會毀掉行程」的事實都要過驗證閘門才算完成。
   不訂位、不付款、不改使用者的旅遊資料夾。

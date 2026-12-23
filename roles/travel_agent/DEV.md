@@ -12,6 +12,7 @@
 | 功能 | 說明 | 版本 |
 |---|---|---|
 | 行程閘門 | claim 查核、未申報掃描、午睡／移動／身高／駕駛約束 | v1 |
+| 午睡「確認不需要」 | `nap: false`／`[]` 通過，`null` 仍擋下 | v2 |
 | 線上查核 | 台鐵車次（TDX）、店家營業時間／地址／評分（Places，有上限） | v1 |
 | 單次 Places 查詢 | `places_mcp.py call ...`；同一支也能當 MCP server | v1 |
 
@@ -22,7 +23,7 @@ cd roles/travel_agent/tools && python -m pytest -q -p no:cacheprovider tests   #
 a2a doctor --role travel_agent --fallbacks
 ```
 
-回歸案例在 `evals/cases/`：檢查一份有錯的行程（營業時間寫錯）、只靠任務檔約束排半天行程。兩個都是虛構參加者。
+回歸案例在 `evals/cases/`：檢查一份有錯的行程（營業時間寫錯）、只靠任務檔約束排半天行程、沒有午睡需求要判 `PASS`（跑的時候帶 `--var travel_home=null`）。全部是虛構參加者。
 
 ## 維護注意
 - 依賴：PyYAML、requests；測試要 pytest。

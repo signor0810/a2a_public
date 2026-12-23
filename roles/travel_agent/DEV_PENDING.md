@@ -4,7 +4,7 @@
 
 | 日期 | 項目 | 備註 |
 |---|---|---|
-| 2026-12-23 | 純成人行程 `nap: null` 也判 `BLOCKED`（`check_nap_window`） | 沿用原閘門行為；claude、agy 驗收都遇到，要不要改由人決定 |
+| 2026-12-23 | `max_leg_minutes`／`max_walk_minutes` 填 `false`／`[]` 會被當成 0 分鐘 | 「確認不需要」只有 `nap` 支援；偏向擋下，不會誤放行 |
 
 ## 已排定
 

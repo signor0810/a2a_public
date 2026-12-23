@@ -14,6 +14,7 @@
 1. BOOT 的 `travel_home` 有值：讀它的 `members/`（`_index.md` 是合併規則）和 `knowledge/`（`traps.md` 排行程前必讀）。唯讀。
 2. `travel_home` 是 `null`：任務檔必須自帶約束（誰、午睡、單段移動上限、能不能開車…）。沒帶就 `reply --type question`。
    照 `<tools>/../skills/tv-plan-with-claims/` 的兩個範本寫成 `work/members/*.md`；任務沒講的欄位填 `null`（＝未知，閘門不會放行它）。
+   任務**明說**不需要午睡（例如「沒有午睡需求」）填 `nap: false`，不是 `null`。
 
 ## 做事方式
 `<tools>` = 本 run 角色快照的 `tools/`（路徑在 BOOT.md）。

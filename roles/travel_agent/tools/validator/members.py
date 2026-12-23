@@ -56,17 +56,25 @@ def load_and_merge_members(
         member_dicts.append(mdata)
 
     # 合併約束
-    # 1. nap: 幼童角色任一為 null → null 傳播；否則聯集取非空值
-    child_members = [m for m in member_dicts if m.get("role") == "child"]
-    if any(m.get("constraints", {}).get("nap") is None for m in child_members):
+    # 1. nap: 幼童角色任一為 null → null 傳播；否則聯集：有人有時段就用時段。
+    #    false／[] = 已確認不需要（和 null = 未知不同）；全員都確認不需要，結果才是 false。
+    def nap_of(m):
+        return m.get("constraints", {}).get("nap")
+
+    def no_nap(v):
+        return v is False or v == []
+
+    naps = [nap_of(m) for m in member_dicts]
+    if any(nap_of(m) is None for m in member_dicts if m.get("role") == "child"):
         merged_nap = None
     else:
-        naps = [
-            m.get("constraints", {}).get("nap")
-            for m in member_dicts
-            if m.get("constraints", {}).get("nap") is not None
-        ]
-        merged_nap = naps[0] if naps else None
+        times = [v for v in naps if v is not None and not no_nap(v)]
+        if times:
+            merged_nap = times[0]
+        elif naps and all(no_nap(v) for v in naps):
+            merged_nap = False
+        else:
+            merged_nap = None
 
     # 2. max_leg_minutes: 任一成員為 null → null 傳播；否則取最小值
     max_legs = [m.get("constraints", {}).get("max_leg_minutes") for m in member_dicts]

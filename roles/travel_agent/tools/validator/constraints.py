@@ -20,6 +20,15 @@ def check_nap_window(
     findings: list[Finding] = []
     nap_val = constraints.get("nap")
 
+    if nap_val is False or nap_val == []:
+        return [Finding(
+            line=0,
+            check="nap_window",
+            severity=Severity.FATAL,
+            verdict=Verdict.CONFIRMED,
+            message="已確認不需要午睡",
+        )]
+
     if nap_val is None:
         findings.append(
             Finding(
@@ -28,7 +37,7 @@ def check_nap_window(
                 severity=Severity.FATAL,
                 verdict=Verdict.UNVERIFIED,
                 reason="null_constraint",
-                message="幼童午睡時段未登錄 (null)",
+                message="午睡需求未登錄 (null)；確認不需要請填 false",
             )
         )
         return findings
