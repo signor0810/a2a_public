@@ -37,7 +37,8 @@
 | `bin/a2a_lib/adapters/` | `__init__.py` 共同介面與 deny 規則；`claude.py`、`agy.py`、`cursor.py`、`opencode.py` |
 | `skills/a2a/` | 引擎提供給可派工角色的手冊 |
 | `tests/` | unittest；`fixtures.py` 用暫存資料夾與假的 Herdr |
-| `a2a.config.yaml`、`registry.yaml` | 機器設定、角色登記表 |
+| `a2a.config.yaml`、`registry.yaml` | 共用設定、角色登記表 |
+| `a2a.config.local.yaml` | 這台機器的 `role_vars`、路徑（不進 git，蓋過上面那份） |
 
 ## 已有的功能
 
@@ -54,6 +55,7 @@
 | skill 隔離 | worker 看不到 home 的 skill（claude、agy） | 5.1.0 | `2d5a9dd`、`08c9938` |
 | `a2a dev` | 在角色包開互動開發 session，隔離方式同 worker | 5.1.0 | `2d5a9dd` |
 | repo 檢查 | `bin/check_repo.py`：版面、連結、指令、不該公開的資料 | 5.1.0 | 批次 B |
+| 本機覆寫檔 | `a2a.config.local.yaml` 深層合併到 `a2a.config.yaml`；`check_repo.py` 擋它進 git | 5.1.0 | 批次 C |
 
 ## 怎麼測試
 

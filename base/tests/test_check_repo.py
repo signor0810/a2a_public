@@ -49,6 +49,14 @@ class CheckRepoTests(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("no _improve/denylist.txt", out)
 
+    def test_local_config_must_not_be_committed(self):
+        self.write("base/a2a.config.local.yaml", "vars: {}\n")
+        self.assert_fails("local config must stay out of git: base/a2a.config.local.yaml")
+        self.write(".gitignore", "a2a.config.local.yaml\n")
+        self.assertEqual(self.run_check()[0], 0)
+        subprocess.run(["git", "-C", str(self.root), "add", "-f", "base/a2a.config.local.yaml"], check=True)
+        self.assert_fails("local config must stay out of git")
+
     def test_missing_layer_doc(self):
         (self.root / "roles" / "r1" / "DEV_PENDING.md").unlink()
         self.assert_fails("missing roles/r1/DEV_PENDING.md")

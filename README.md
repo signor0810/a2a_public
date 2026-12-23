@@ -21,6 +21,7 @@ python base/bin/a2a.py roles      # 列出角色，不應出現 MISSING
 ```
 
 `base/registry.yaml` 用相對路徑，換機器不用改。
+只屬於這台機器的路徑（例如角色的 `role_vars`）寫在 `base/a2a.config.local.yaml`，它會蓋過 `a2a.config.yaml`，而且不進 git。
 
 ## 三條最常用的指令
 
@@ -31,6 +32,20 @@ a2a call intern --text "把這個資料夾的檔案整理成清單"    # 派工
 a2a inbox                                               # 看回覆
 a2a close <run_id> --verdict accepted                   # 驗收並收掉
 ```
+
+## 公司內部副本
+
+GitHub 上的這個 repo 是上游，公司內的 Git 主機（例如 GitLab）放副本；公司內的修改不回傳。
+
+```bash
+git clone https://github.com/signor0810/a2a_public.git a2a && cd a2a
+git remote rename origin github
+git remote add origin <公司內專案 URL>
+git push -u origin main
+# 之後更新：git pull github main && git push origin main
+```
+
+避免合併衝突：公司不改 `base/`（要改就在上游改）；公司自己的角色用不重複的名字放在 `roles/`。
 
 ## 開發
 

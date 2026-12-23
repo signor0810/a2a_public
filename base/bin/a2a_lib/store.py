@@ -17,7 +17,34 @@ import yaml
 
 BIN_DIR = Path(__file__).resolve().parent.parent
 ROOT = Path(os.environ.get("A2A_ROOT") or BIN_DIR.parent)
-CFG = yaml.safe_load((ROOT / "a2a.config.yaml").read_text(encoding="utf-8"))
+LOCAL_CONFIG = "a2a.config.local.yaml"  # this machine's private overrides; never committed
+
+
+def merge_config(base, over):
+    """Mappings merge key by key, anything else is replaced; an empty section keeps the base one."""
+    if not isinstance(base, dict) or not isinstance(over, dict):
+        return base if over is None and isinstance(base, dict) else over
+    out = dict(base)
+    for k, v in over.items():
+        out[k] = merge_config(base[k], v) if k in base else v
+    return out
+
+
+def load_config(root):
+    cfg = yaml.safe_load((root / "a2a.config.yaml").read_text(encoding="utf-8"))
+    path = root / LOCAL_CONFIG
+    if not path.is_file():
+        return cfg
+    try:
+        local = yaml.safe_load(path.read_text(encoding="utf-8-sig"))
+    except (yaml.YAMLError, UnicodeDecodeError) as e:
+        sys.exit(f"a2a: cannot read {path}: {e}")
+    if local is not None and not isinstance(local, dict):
+        sys.exit(f"a2a: {path} must be a mapping of config keys")
+    return merge_config(cfg, local or {})
+
+
+CFG = load_config(ROOT)
 REGISTRY = ROOT / "registry.yaml"
 ENGINE_SKILLS = ROOT / "skills"          # engine-provided skills (C: the a2a caller manual)
 STATE = ROOT / "state"

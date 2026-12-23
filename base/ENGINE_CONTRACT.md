@@ -68,6 +68,8 @@
 
 ## 4. 設定覆蓋順序（左邊優先）
 
+下表的「設定檔」＝`base/a2a.config.yaml` 疊上選填的 `base/a2a.config.local.yaml`（這台機器的私人設定，不進 git；`store.load_config`）：mapping 逐鍵深層合併，其他型別整個取代，local 優先；local 裡空的區段不會清掉共用設定；沒有 local 檔照舊；讀不了或最外層不是 mapping 就停止並指出檔案。
+
 | 項目 | 順序 |
 |---|---|
 | agent、model | `--agent`／`--model` > `a2a_team.yaml` `overrides.<角色>` > `role.yaml` `runtime.default` > `agents.<agent>.default_model` |

@@ -15,6 +15,7 @@ ROLE_TOP = {"CHANGELOG.md", "DEV.md", "DEV_PENDING.md", "LESSONS.md", "ROLE.md",
             "_improve", "assets", ".claude", ".agents"}          # the last four are never committed
 HISTORY = ("CHANGELOG.md",)          # records of the past: old links and removed commands are fine there
 ARCHIVE = "role_draft/"              # historical drafts, not maintained
+LOCAL_CONFIG = "a2a.config.local.yaml"   # this machine's private paths
 SECRETS = {
     "email": r"[A-Za-z0-9._%+-]+@(?!example\.)[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.(?!md\b)[A-Za-z]{2,}",          # "x@v2.md" is a file name
     "private IP": r"\b(10\.\d{1,3}|192\.168|172\.(1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b",
@@ -46,6 +47,8 @@ def check_layout(root, files):
     for f in files:
         if Path(f).name.lower().startswith("readme") and f != "README.md" and not f.startswith(ARCHIVE):
             out.append(f"README not allowed: {f}")
+        if Path(f).name == LOCAL_CONFIG:          # tracked, or missing from .gitignore
+            out.append(f"local config must stay out of git: {f}")
     return out
 
 
