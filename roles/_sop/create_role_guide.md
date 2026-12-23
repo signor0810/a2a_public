@@ -64,6 +64,15 @@ a2a new-role <角色> --at <路徑>          # 放在 roles/ 以外
 指令會**自己 commit** 角色包（`registry.yaml` 留著沒 commit）。要「一個角色一個 commit」就先 `git reset --soft HEAD~1`，內容寫完一起 commit。
 骨架的 `role.yaml` 帶著 intern 的長註解、`mcp.json` 是空的：用 §4 的格式改寫，沒有 MCP 就刪掉 `mcp:` 與 `mcp.json`。
 
+### 不想公開的角色
+角色照樣放 `roles/<角色>/`，但是自己的 git repo，這個公開 repo 完全不提它：
+1. 把 `roles/<角色>/` 加進 `.git/info/exclude`（不要寫進 `.gitignore`，名稱會公開）。
+2. 在 `roles/<角色>/` 裡 `git init` 並 commit（不設公開的 remote）。
+3. 登記寫在 `base/registry.local.yaml`（不進 git）：`roles: {<角色>: ../roles/<角色>}`；`registry.yaml` 不寫。
+4. 角色名稱加進 `_improve/denylist.txt`，`check_repo.py` 會擋住不小心寫進公開檔案的情況。
+
+用 `new-role` 建的話，它會 commit 進公開 repo 並寫 `registry.yaml`；所以私人角色先用 `--at <repo 外的路徑>` 建，再照上面搬進來並把登記移到 local。
+
 ## 4. `role.yaml`
 
 ```yaml
@@ -161,11 +170,10 @@ a2a call <角色> --agent agy --text "列出你看得到的全部 skill 名稱�
 4. **claude 與 agy 各至少一個 accepted 的 run**：
    ```bash
    a2a call <角色> --agent claude --file <任務檔>
-   a2a close <run_id> --verdict accepted
-   a2a save-eval <run_id>          # 這個角色的 run 全部 close 之後才做
+   a2a close <run_id> --verdict accepted --save-eval     # 或之後再 a2a save-eval <run_id>
    a2a history <角色>
    ```
-   邊關邊存（`close --save-eval`）時，下一個 `close` 的守衛會把剛寫進角色包的 eval case 當成竄改而 stash 掉。
+   同角色還有別的 run 沒結案也可以存。要改存好的案例（補 `inputs/`、改路徑）等 run 都結案再改，否則守衛會當成竄改。
    eval case 會進公開 repo：存完打開 `evals/cases/` 看一遍；結果含主機、個資或本機路徑的 run 不要存。
    任務檔用 BASE_AGENT §8 的格式，挑你知道答案的小任務。
    會寫到外面或連到真實系統的 var，驗收時用 `--var` 指到測試專案裡的假目標（假的發佈 repo、假的資料夾、`=null`）。

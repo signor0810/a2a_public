@@ -22,7 +22,7 @@ from a2a_lib.store import (
     active_runs_remove, add_message_locked, all_runs, append_ws_index, asset_fingerprint, atomic_write_json,
     atomic_write_text, body_from, clear_pane_run, die, find_team, git, index_add, init_meta, journal,
     last_activity, list_notify_projects, load_meta, load_team, locked, my_run, now, parse_front_matter,
-    parse_var_args, pkg_state, stash_pkg, SNAPSHOT_SKIP_TOP, read_events, read_index, read_master_pane, record_master_pane,
+    parse_var_args, pkg_state, guard_skip, guard_state, stash_pkg, SNAPSHOT_SKIP_TOP, read_events, read_index, read_master_pane, record_master_pane,
     register_notify_project, registry, reindex_active_runs, resolve_role_vars, resolve_run, role_assets, role_cfg, engine_skills,
     role_mcp, role_model, role_pkg, role_ws, run_label, scan_ancestors, set_log_run, update_meta,
     write_events,
@@ -60,7 +60,7 @@ def snapshot(role, dest):
 
 
 def guard_baseline():
-    return {p.as_posix(): list(pkg_state(p)) for p in (role_pkg(r) for r in (registry().get("roles") or {}))}
+    return {p.as_posix(): list(guard_state(p)) for p in (role_pkg(r) for r in (registry().get("roles") or {}))}
 
 
 def _guard_file(run):
@@ -175,7 +175,7 @@ def guard_check(run, meta, pkg_snapshot=None, seen_alerts=None):
         if pkg_snapshot is not None and pkg in pkg_snapshot:
             sha1, now_st = pkg_snapshot[pkg]
         else:
-            sha1, now_st = pkg_state(Path(pkg))
+            sha1, now_st = guard_state(Path(pkg))
         diff_hash = hashlib.sha256(f"{sha1 or ''}\n{now_st}".encode("utf-8")).hexdigest()[:12]
         if sha0 and sha1 != sha0:
             hits.append({
@@ -194,10 +194,10 @@ def guard_check(run, meta, pkg_snapshot=None, seen_alerts=None):
         if st0 != "":
             kind = "dirty_before"
         elif mode == "stash_all" or (mode == "stash_self" and is_self):
-            restored = stash_pkg(pkg, f"a2a-guard {meta['run_id']}")
+            restored = stash_pkg(pkg, f"a2a-guard {meta['run_id']}", guard_skip(pkg))
             kind = "stashed" if restored else "dirty_before"
             if restored:
-                post_state = list(pkg_state(Path(pkg)))
+                post_state = list(guard_state(Path(pkg)))
                 updated_base[pkg] = post_state
                 if pkg_snapshot is not None:
                     pkg_snapshot[pkg] = post_state
@@ -904,7 +904,7 @@ def cmd_close(a):
         if a.verdict != "accepted":
             warnings.append("--save-eval ignored: only accepted runs become eval cases")
         else:
-            out["eval_case"] = bg.save_eval(run, meta, active_run_paths()).as_posix()
+            out["eval_case"] = bg.save_eval(run, meta).as_posix()
     if warnings:
         import sys
         for w in warnings:
@@ -918,7 +918,7 @@ def cmd_save_eval(a):
     meta = load_meta(run)
     if meta.get("verdict") != "accepted":
         die(f"{meta['run_id']} is not closed as accepted (verdict={meta.get('verdict')})", 2)
-    print(json.dumps({"run_id": meta["run_id"], "eval_case": bg.save_eval(run, meta, active_run_paths()).as_posix()}, ensure_ascii=False))
+    print(json.dumps({"run_id": meta["run_id"], "eval_case": bg.save_eval(run, meta).as_posix()}, ensure_ascii=False))
 
 
 def cmd_retry(a):

@@ -292,7 +292,16 @@ def body_from(a):
 
 
 def registry():
-    return yaml.safe_load(REGISTRY.read_text(encoding="utf-8")) or {}
+    """registry.yaml, plus the roles of the optional registry.local.yaml (private to this machine, never committed)."""
+    reg = yaml.safe_load(REGISTRY.read_text(encoding="utf-8")) or {}
+    local = REGISTRY.with_name("registry.local.yaml")
+    if local.is_file():
+        try:
+            extra = (yaml.safe_load(local.read_text(encoding="utf-8")) or {}).get("roles") or {}
+            reg["roles"] = {**(reg.get("roles") or {}), **extra}
+        except (OSError, yaml.YAMLError, AttributeError, TypeError) as e:
+            die(f"cannot read {local.as_posix()}: {e}")
+    return reg
 
 
 def roles_root():
@@ -333,8 +342,8 @@ def _dev_excludes(names):
     return [f":(exclude){n}" for n in names if n != ".git"]
 
 
-def stash_pkg(pkg, message):
-    """git stash the changes of one role package, leaving the development files (SNAPSHOT_SKIP_TOP) alone.
+def stash_pkg(pkg, message, skip=SNAPSHOT_SKIP_TOP):
+    """git stash the changes of one role package, leaving `skip` (development files) alone.
 
     `git stash push -- . :(exclude)...` cannot be used: with an ignored folder among the excludes it
     saves the stash, then fails without restoring the work tree (git 2.37). So the changed paths are
@@ -346,7 +355,7 @@ def stash_pkg(pkg, message):
 
     def changed():
         p = run("status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--", ".",
-                *_dev_excludes(SNAPSHOT_SKIP_TOP))
+                *_dev_excludes(skip))
         if p.returncode:
             return []
         return [f":(top,literal){e[3:]}" for e in p.stdout.split("\0") if e]
@@ -376,6 +385,48 @@ def pkg_state(pkg, skip=None):
     rc, sha = git(pkg, "log", "-1", "--format=%h", "--", *spec)
     _, st = git(pkg, "status", "--porcelain", "--", *spec)
     return ((sha.strip() or None) if rc == 0 else None), st.strip()
+
+
+def _tree_digest(folder):
+    h = hashlib.sha256()
+    for f in sorted(p for p in Path(folder).rglob("*") if p.is_file()):
+        h.update(f.relative_to(folder).as_posix().encode("utf-8") + b"\0" + hashlib.sha256(f.read_bytes()).digest())
+    return h.hexdigest()
+
+
+def _saved_evals_file():
+    return STATE / "saved_evals.json"
+
+
+def _load_saved_evals():
+    try:
+        return json.loads(_saved_evals_file().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def record_saved_eval(pkg, case, folder):
+    """Remember what `save-eval` is about to put in <pkg>/evals/cases/<case>: the content of `folder`."""
+    STATE.mkdir(exist_ok=True)
+    f = _saved_evals_file()
+    with locked(f):
+        data = _load_saved_evals()
+        data.setdefault(Path(pkg).as_posix(), {})[case] = _tree_digest(folder)
+        atomic_write_json(f, data)
+
+
+def guard_skip(pkg):
+    """What the guard does not look at: development files, and eval cases the engine saved itself as long
+    as their content is still exactly what it wrote. Everything else in evals/ is guarded."""
+    pkg = Path(pkg)
+    cases = pkg / "evals" / "cases"
+    saved = _load_saved_evals().get(pkg.as_posix(), {})
+    return (*SNAPSHOT_SKIP_TOP, *(f"evals/cases/{n}" for n, digest in sorted(saved.items())
+                                  if (cases / n).is_dir() and _tree_digest(cases / n) == digest))
+
+
+def guard_state(pkg):
+    return pkg_state(pkg, skip=guard_skip(pkg))
 
 
 def in_work_tree(path):

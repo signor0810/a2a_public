@@ -1,4 +1,4 @@
-# ENGINE_CONTRACT — 引擎實際的行為（5.1.0、protocol 3）
+# ENGINE_CONTRACT — 引擎實際的行為（5.1.1、protocol 3）
 
 本檔照程式寫；和程式不一致時以程式為準，並修本檔。程式在 `bin/a2a_lib/`。
 
@@ -82,6 +82,8 @@
 
 `mcp.json` 的 `{名稱}` 只用設定檔頂層 `vars` 填。
 
+角色登記：`registry.yaml` 的 `roles` 疊上選填的 `registry.local.yaml`（不進 git，放不公開的角色；同名時 local 優先；只讀 `roles`）。指令只會寫 `registry.yaml`。
+
 ## 5. 快照（`store.SNAPSHOT_SKIP_TOP`）
 
 - 角色包**頂層**的 `.git`、`assets/`、`DEV.md`、`DEV_PENDING.md`、`_improve/`、`.claude/`、`.agents/` 不進快照。
@@ -93,6 +95,7 @@
 
 - deny 規則：所有角色包禁寫；`assets/` 只有宣告 `write: true` 的可寫。
 - 守衛：`reply`、`close`、`watch` 時比對角色包。`guard_mode`：`stash_self`（還原自己角色的改動，其他只警報）、`stash_all`、`alert_only`。啟動前就 DIRTY 的不還原。
+- 例外：`save-eval` 存的案例不算竄改。引擎存之前先把內容指紋記在 `state/saved_evals.json`，守衛只放行指紋相符的 `evals/cases/<案例>/`；案例被改過、或不是引擎存的，照樣攔下（`store.guard_skip`）。`a2a roles` 仍會顯示 DIRTY，提醒 commit。
 - 唯讀資產用指紋監看，改了只能警報。
 
 ## 7. 隔離：worker 看得到什麼

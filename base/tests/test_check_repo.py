@@ -57,6 +57,16 @@ class CheckRepoTests(unittest.TestCase):
         subprocess.run(["git", "-C", str(self.root), "add", "-f", "base/a2a.config.local.yaml"], check=True)
         self.assert_fails("local config must stay out of git")
 
+    def test_private_role_must_be_ignored(self):
+        subprocess.run(["git", "init", "-q", str(self.root / "roles" / "r1")], check=True)
+        self.assert_fails("private role (own .git) is not ignored by this repo: roles/r1")
+        exclude = self.root / ".git" / "info" / "exclude"
+        exclude.parent.mkdir(exist_ok=True)
+        exclude.write_text("roles/r1/\n", encoding="utf-8")
+        self.assertEqual(self.run_check()[0], 0, self.run_check()[1])
+        self.write("base/registry.local.yaml", "roles: {}\n")
+        self.assert_fails("local config must stay out of git: base/registry.local.yaml")
+
     def test_missing_layer_doc(self):
         (self.root / "roles" / "r1" / "DEV_PENDING.md").unlink()
         self.assert_fails("missing roles/r1/DEV_PENDING.md")

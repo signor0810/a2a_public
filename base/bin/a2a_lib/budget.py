@@ -7,6 +7,7 @@ import os
 import re
 import shlex
 import shutil
+import tempfile
 import subprocess
 import sys
 import time
@@ -15,9 +16,9 @@ from pathlib import Path
 
 import yaml
 
-from a2a_lib.store import CFG, ROOT, die, load_meta, now, role_pkg
+from a2a_lib.store import CFG, ROOT, die, load_meta, now, record_saved_eval, role_pkg
 
-ENGINE_VERSION = "5.1.0"
+ENGINE_VERSION = "5.1.1"
 PROTOCOL_VERSION = 3
 
 # ---------------------------------------------------------------- budget
@@ -336,21 +337,23 @@ def result_has_degraded(run):
 
 
 # ---------------------------------------------------------------- save-eval
-def save_eval(run, meta, active_paths):
-    """Copy task + accepted result into <role pkg>/evals/cases/<run name>/ (not committed)."""
-    others = [p for p in active_paths if Path(p) != Path(run) and (Path(p) / "meta.json").exists()
-              and load_meta(Path(p)).get("role") == meta["role"] and load_meta(Path(p)).get("status") != "closed"]
-    if others:
-        die(f"save-eval: other active runs of role '{meta['role']}' would see the role package change "
-            f"(guard stash). Close them first, then `a2a save-eval {meta['run_id']}`: "
-            f"{[load_meta(Path(p))['run_id'] for p in others]}", 2)
-    dest = role_pkg(meta["role"]) / "evals" / "cases" / Path(run).name
-    dest.mkdir(parents=True, exist_ok=True)
+def save_eval(run, meta):
+    """Copy task + accepted result into <role pkg>/evals/cases/<run name>/ (not committed).
+
+    Safe while other runs of the role are open: they use their own snapshot, and the guard knows the case."""
+    pkg = role_pkg(meta["role"])
+    dest = pkg / "evals" / "cases" / Path(run).name
+    tmp = Path(tempfile.mkdtemp(prefix="a2a_eval_"))
+    new = tmp / "case"
+    if dest.is_dir():
+        shutil.copytree(dest, new)      # keep files a person added to the case
+    else:
+        new.mkdir()
     for name in ("task.md", "result.md", "verify.json"):
         src = Path(run) / name
         if src.exists():
-            shutil.copy2(src, dest / name)
-    (dest / "case.yaml").write_text(yaml.safe_dump({
+            shutil.copy2(src, new / name)
+    (new / "case.yaml").write_text(yaml.safe_dump({
         "from_run": meta["run_id"],
         "run_dir": Path(run).as_posix(),
         "role_version": meta.get("role_version"),
@@ -361,4 +364,8 @@ def save_eval(run, meta, active_paths):
         "saved": now(),
         "note": "inputs are referenced by absolute path in task.md; copy them here if they may disappear",
     }, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    # recorded before it appears in the package, so the guard of another open run never takes it for tampering
+    record_saved_eval(pkg, dest.name, new)
+    shutil.copytree(new, dest, dirs_exist_ok=True)
+    shutil.rmtree(tmp, ignore_errors=True)
     return dest

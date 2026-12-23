@@ -46,7 +46,7 @@ class V5Tests(unittest.TestCase):
             root = self.call(a2a, "intern")
             rm = _meta(root["run_dir"])
             self.assertEqual(rm["budget"], {"max_children": 6, "max_tree_runs": 15, "max_tree_wall_s": 3600})
-            self.assertEqual((rm["engine"], rm["protocol"]), ("5.1.0", 3))
+            self.assertEqual((rm["engine"], rm["protocol"]), ("5.1.1", 3))
             for _ in range(6):
                 self.call(a2a, "runner", "--from-run", root["run_dir"])
             self.assertEqual(self.exit_code(a2a, ["call", "runner", "--from-run", root["run_dir"], "--file", str(self.task)]), 2)
@@ -178,15 +178,15 @@ class V5Tests(unittest.TestCase):
             self.reply_result(a2a, p2["run_dir"], front=f"degraded:\n  - {{child: {c2['run_id']}, missing: [x]}}\n")
             out, _ = self.fx.run_cli(a2a, ["close", p2["run_id"], "--verdict", "accepted"])
             self.assertNotIn("warnings", json.loads(out))
-            # save-eval refuses while another run of the same role is active
+            # save-eval also works while another run of the same role is open (5.1.1)
             p3 = self.call(a2a, "intern")
             p4 = self.call(a2a, "intern")
             self.reply_result(a2a, p3["run_dir"])
             self.fx.run_cli(a2a, ["close", p3["run_id"], "--verdict", "accepted"])
-            self.assertEqual(self.exit_code(a2a, ["save-eval", p3["run_id"]]), 2)
-            self.fx.run_cli(a2a, ["close", p4["run_id"], "--verdict", "abandoned"])
             out, _ = self.fx.run_cli(a2a, ["save-eval", p3["run_id"]])
+            self.fx.run_cli(a2a, ["close", p4["run_id"], "--verdict", "abandoned"])
             self.assertTrue(Path(json.loads(out)["eval_case"]).exists())
+            self.assertEqual(_meta(p4["run_dir"]).get("violations") or [], [])
 
     def test_watch_idle_skips_guard_scan(self):
         with self.fx.activate() as a2a:

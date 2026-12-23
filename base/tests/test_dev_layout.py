@@ -1,4 +1,4 @@
-"""5.1.0: development files stay out of runs, new-role layout, skill isolation, `a2a dev`."""
+"""5.1.1: development files stay out of runs, new-role layout, skill isolation, `a2a dev`."""
 import json
 import os
 import shutil
