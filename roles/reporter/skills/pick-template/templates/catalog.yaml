@@ -1,0 +1,43 @@
+# reporter 模板清單。挑模板先看這裡（skill pick-template）。
+# style：simple = 預設的簡單自含頁。視覺／互動頁不走 catalog，改用 skill visual-explainer（只在任務明確要求時）。
+# pptx 主題 json 也用在 reporter-pptx skill（pptxgenjs）路線，對應表見 skills/reporter-pptx/SKILL.md 開頭。
+# 新模板或改版：run 中先做草稿（work/templates_draft/），經人 review 後才進這裡，version +1，history 記一行。
+templates:
+  - name: internal-report
+    kind: html
+    file: html/internal-report.html
+    version: 1
+    audience: internal
+    style: simple
+    use_when: 週報、狀態報告、決策前的整理；有重點、數字、表格、風險、下一步
+    sections: [重點, KPI, 主題節（可重複）, 下一步, 來源]
+    history:
+      - "v1 2026-12-05：初版，配色沿用公開站的週報頁（明暗主題 CSS 變數）"
+  - name: general-report
+    kind: html
+    file: html/general-report.html
+    version: 1
+    audience: internal
+    style: simple
+    use_when: 預設的內部 html。任何材料（筆記、摘要、分析、資料、臨時需求）沒有更專門的模板時用這個；區塊都可省略
+    sections: [重點, stat 卡（選用）, 發現（選用）, 表格節（可重複）, 圖（選用）, 注意事項（選用）, 待辦（選用）, 來源]
+    history:
+      - "v1 2026-12-05：初版，結構參考 anthropics/html-effectiveness 11-status-report（MIT），配色與明暗主題沿用 internal-report"
+  - name: public-brief
+    kind: html
+    file: html/public-brief.html
+    version: 1
+    audience: public
+    style: simple
+    use_when: 要放上 GitHub Pages 給任何人看的說明、摘要、心得；不含任何內部資訊
+    sections: [一句話, 重點卡（可重複，附 details）, 限制聲明, 公開來源]
+    history:
+      - "v1 2026-12-05：初版，參考公開站的卡片式頁面"
+  - name: default
+    kind: pptx
+    file: pptx/default.json
+    version: 1
+    audience: any
+    use_when: 開會用的簡報；版型 title / section / bullets / kpis / table / image / sources
+    history:
+      - "v1 2026-12-05：初版，16:9，配色與 html 模板一致"

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- reporter 模板 internal-report v1：內部分享用。{{...}} 是要填的位置；註解 REPEAT 標記可重複的區塊。填完刪掉所有模板註解。 -->
+<title>{{TITLE}}</title>
+<style>
+:root {
+  --bg-page: #f6f8fa; --bg-card: #ffffff; --bg-subtle: #eef2f5;
+  --text-main: #16202b; --text-muted: #56646f; --border-color: #dce3e9; --accent: #12697a;
+  --ok-fg: #1c6b3a; --ok-bg: #e4f2e9; --warn-fg: #8a5200; --warn-bg: #faefdc; --risk-fg: #8c2f39; --risk-bg: #f7e7e8;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg-page: #0d1318; --bg-card: #151d24; --bg-subtle: #1c262f;
+    --text-main: #e3eaef; --text-muted: #95a3b0; --border-color: #263039; --accent: #57b8c8;
+    --ok-fg: #84c99b; --ok-bg: #12301f; --warn-fg: #e0b070; --warn-bg: #33250f; --risk-fg: #de8189; --risk-bg: #3a1b1f;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg-page); color: var(--text-main); line-height: 1.75;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+.wrap { max-width: 900px; margin: 0 auto; padding: 32px 20px 96px; }
+.hero { border-bottom: 2px solid var(--text-main); padding-bottom: 18px; margin-bottom: 24px; }
+.hero h1 { margin: 0 0 6px; line-height: 1.3; }
+.meta { color: var(--text-muted); font-size: 14px; }
+.meta > * + * { margin-left: 14px; }
+.tldr { padding: 16px 18px; margin-bottom: 24px; background: var(--bg-card);
+  border: 1px solid var(--border-color); border-left: 4px solid var(--accent); }
+.tldr h2 { margin: 0 0 6px; font-size: 16px; color: var(--accent); }
+.kpis { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
+.kpi { flex: 1 1 160px; padding: 12px 14px; background: var(--bg-subtle); }
+.kpi .v { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.kpi .l { color: var(--text-muted); font-size: 13px; }
+.kpi .d.up { color: var(--ok-fg); } .kpi .d.down { color: var(--risk-fg); }
+.card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 3px; padding: 18px 20px; margin-bottom: 16px; }
+h2 { margin: 32px 0 10px; } h3 { margin: 16px 0 6px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border-color); }
+thead th { color: var(--text-muted); background: var(--bg-subtle); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.scroller { overflow-x: auto; }
+.callout { padding: 12px 14px; margin: 12px 0; background: var(--bg-subtle); border-left: 3px solid var(--accent); }
+.callout.ok { color: var(--ok-fg); background: var(--ok-bg); border-color: var(--ok-fg); }
+.callout.warn { color: var(--warn-fg); background: var(--warn-bg); border-color: var(--warn-fg); }
+.callout.risk { color: var(--risk-fg); background: var(--risk-bg); border-color: var(--risk-fg); }
+.tag { font-size: 12px; padding: 2px 8px; border-radius: 2px; background: var(--bg-subtle); color: var(--text-muted); }
+details { margin-top: 12px; } summary { cursor: pointer; color: var(--accent); font-size: 14px; }
+a { color: var(--accent); }
+footer.sources { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--border-color); color: var(--text-muted); font-size: 13px; }
+footer.sources ol { padding-left: 20px; }
+.banner { font-size: 12px; letter-spacing: .08em; color: var(--warn-fg); background: var(--warn-bg); padding: 4px 10px; display: inline-block; margin-bottom: 10px; }
+</style></head><body><div class="wrap">
+
+<header class="hero">
+  <div class="banner">內部使用 · 請勿外流</div>
+  <h1>{{TITLE}}</h1>
+  <p class="meta"><span>{{DATE}}</span><span>{{AUTHOR_OR_TEAM}}</span><span>{{PURPOSE: 週報 / 決策 / 說明}}</span></p>
+</header>
+
+<section class="tldr">
+  <h2>重點</h2>
+  <!-- 3–5 點，讀者只看這裡也能知道結論與要做的事 -->
+  <ul><li>{{KEY_POINT}}</li></ul>
+</section>
+
+<!-- 有數字時才放；每個 KPI 都要能在材料裡找到出處 -->
+<div class="kpis">
+  <!-- REPEAT -->
+  <div class="kpi"><div class="l">{{LABEL}}</div><div class="v">{{VALUE}}</div><div class="d up">{{DELTA}}</div></div>
+</div>
+
+<!-- REPEAT：每個主題一節 -->
+<h2>{{SECTION_TITLE}}</h2>
+<p>{{BODY}}</p>
+<div class="scroller"><table>
+  <thead><tr><th>{{COL}}</th><th class="num">{{NUM_COL}}</th></tr></thead>
+  <tbody><tr><td>{{CELL}}</td><td class="num">{{NUM}}</td></tr></tbody>
+</table></div>
+<div class="callout warn">{{RISK_OR_CAVEAT}}</div>
+
+<h2>下一步</h2>
+<!-- 誰、做什麼、何時；材料沒寫就不要編 -->
+<ul><li>{{ACTION}}</li></ul>
+
+<footer class="sources">
+  <div>產生：{{GENERATED_AT}} · reporter（a2a run {{RUN_ID}}）· 模板 internal-report v1</div>
+  <ol><li>{{SOURCE: 材料檔路徑或出處}}</li></ol>
+</footer>
+</div></body></html>

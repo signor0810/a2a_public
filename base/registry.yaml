@@ -5,3 +5,4 @@ roles:
   intern: ../roles/intern
   # coach: ../roles/coach     # 草稿，尚未啟用（can_call 指向已下架的 runner）
   researcher: ../roles/researcher
+  reporter: ../roles/reporter

@@ -33,4 +33,5 @@
 |---|---|---|
 | [intern](intern/DEV.md) | 已登記 | 通用工作；`new-role` 的起點 |
 | [researcher](researcher/DEV.md) | 已登記 | 查清楚問題，交出附出處的摘要 |
+| [reporter](reporter/DEV.md) | 已登記 | 把材料做成 .html／.pptx，公開發佈要人同意 |
 | [coach](coach/DEV.md) | 草稿，未登記 | 讀某個角色的 trace，提改進提案 |

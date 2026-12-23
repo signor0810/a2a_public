@@ -1,0 +1,13 @@
+{
+  "ts": "2026-12-23T14:33:48+08:00",
+  "ok": true,
+  "role_pkg": "D:/Project/a2a_public/roles/reporter",
+  "results": [
+    {
+      "cmd": "tools/verify_outputs.py {work}",
+      "ok": true,
+      "rc": 0,
+      "out": "1 html, 0 pptx: ok\n"
+    }
+  ]
+}
