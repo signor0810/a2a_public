@@ -37,7 +37,7 @@ a2a list --active          # 不能有正在跑的 run
 ### 2.3 從既有 workspace 轉換
 把已經在用的工作資料夾（有自己的規則、腳本、資料）做成角色。
 
-1. **原 workspace 唯讀。** 開始前記下它的狀態（git repo 就記 `git status` 與 HEAD；否則列出檔案、大小、修改時間），存到 `<pkg>/_improve/scratch/<日期>/`。
+1. **原 workspace 唯讀。** 開始前記下它的狀態（git repo 就記 `git status` 與 HEAD；否則列出檔案、大小、修改時間），存到 repo 根的 `_improve/scratch/<日期>/`（這時角色包還不存在）。**連來源裡的程式也不要執行**（會在旁邊寫快取與報告）；要用就複製進角色包再跑。
 2. **盤點**：規則檔（`CLAUDE.md`、`AGENTS.md` 等）、skill、MCP、工具腳本、資料、平常用哪個 agent。
 3. **分類**：
 
@@ -60,6 +60,9 @@ a2a new-role <角色> --at <路徑>          # 放在 roles/ 以外
 ```
 
 名稱 `[a-z][a-z0-9_-]{0,30}`。指令會改名、設 `version: 1` 與工作區、產生 `DEV.md`／`DEV_PENDING.md`、登記進 `registry.yaml`。不要手動建資料夾或手改 registry。
+
+指令會**自己 commit** 角色包（`registry.yaml` 留著沒 commit）。要「一個角色一個 commit」就先 `git reset --soft HEAD~1`，內容寫完一起 commit。
+骨架的 `role.yaml` 帶著 intern 的長註解、`mcp.json` 是空的：用 §4 的格式改寫，沒有 MCP 就刪掉 `mcp:` 與 `mcp.json`。
 
 ## 4. `role.yaml`
 
@@ -113,7 +116,7 @@ limits: {max_feedback_rounds: 3, idle_alert_min: 15}
 
 ### MCP、vars、資產
 - `mcp.json` 用標準格式，機器值用 `{變數}`，值放設定檔頂層 `vars`；不放金鑰。
-- 機器相依的路徑都寫成 `vars`，換機器用 `role_vars.<角色>` 覆寫。
+- 機器相依的路徑都寫成 `vars`（預設 `null`，`ROLE.md` 寫缺值時怎麼辦），換機器用 `role_vars.<角色>` 覆寫；個人路徑寫在不進 git 的 `base/a2a.config.local.yaml`。
 - 資產：`path` 指 `assets/…` 或 `{var}`；`write: false` 是唯讀且受監看。路徑不存在時 `a2a call` 直接拒絕。包既有程式時用複本，改掉衝突的 port、鎖檔，不建排程。
 
 ### 開發
@@ -140,7 +143,8 @@ a2a call <角色> --agent claude --text "列出你看得到的全部 skill 名�
 a2a call <角色> --agent agy --text "列出你看得到的全部 skill 名稱，寫在 result.md"
 ```
 
-清單只能有角色的 skill、引擎的 `a2a`、CLI 內建；**不能出現 home 的 skill**。
+清單只能有角色的 skill、引擎的 `a2a`、CLI 內建；**不能出現 home 的 skill**（home 的名稱用 `a2a dev <角色> --agent agy --print` 看）。
+可以併進 §9 的驗收任務：任務檔加一句「另加一節列出看得到的 skill」。`can_call: []` 的角色看不到 `a2a` 是正常的。
 
 ## 9. 驗收
 
@@ -150,14 +154,17 @@ a2a call <角色> --agent agy --text "列出你看得到的全部 skill 名稱�
 |---|---|---|---|---|
 
 1. **不花 token**：每支 `tools/` 與 `verify:` 跑一次正例（exit 0）和反例（弄壞的輸出 → exit 非 0、印原因）。
-2. commit（`a2a roles` 沒有 DIRTY）。
+2. commit（`a2a roles` 沒有 DIRTY）。驗收後的修正與 eval case 併回這個 commit。
 3. `a2a team init --roles <角色> --project <名稱>`（在測試專案資料夾）、`a2a team check --write-guide`、`a2a doctor --role <角色> --fallbacks`。
 4. **claude 與 agy 各至少一個 accepted 的 run**：
    ```bash
    a2a call <角色> --agent claude --file <任務檔>
-   a2a close <run_id> --verdict accepted --save-eval
+   a2a close <run_id> --verdict accepted
+   a2a save-eval <run_id>          # 這個角色的 run 全部 close 之後才做
    a2a history <角色>
    ```
+   邊關邊存（`close --save-eval`）時，下一個 `close` 的守衛會把剛寫進角色包的 eval case 當成竄改而 stash 掉。
+   eval case 會進公開 repo：存完打開 `evals/cases/` 看一遍；結果含主機、個資或本機路徑的 run 不要存。
    任務檔用 BASE_AGENT §8 的格式，挑你知道答案的小任務。
 5. 每個 run 確認：有 result 門鈴；`verify.json` 是 `ok: true`；產出只在 run 裡；沒有 violation 警報；`retro.md` 的問題已處理或列進回報。
 
