@@ -8,3 +8,5 @@ README_local.md
 _improve/
 .claude/
 .agents/
+# 本機私人設定與清單（base/a2a.config.local.yaml、base/public_blocklist.local.txt…）
+*.local.*

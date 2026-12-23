@@ -1,4 +1,4 @@
-a2a.config.local.yaml
+*.local.*
 state/
 logs/
 __pycache__/
