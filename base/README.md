@@ -32,6 +32,17 @@ python bin/a2a.py watch                                    # 建議在獨立 pan
 
 需求：Python 3.8+、PyYAML、git、在 Herdr pane 裡執行（`HERDR_ENV=1`）。Windows 與 Linux（見 `docs_v3/claude/INSTALL_company_linux.html`）。
 
+## 跑測試
+
+pytest 只有開發時要裝，引擎執行不需要。在 repo 根目錄執行：
+
+```bash
+python -m pip install pytest pyyaml
+python -m pytest base/tests -q
+```
+
+每個測試都在暫存目錄的 repo 副本上跑，不需要 Herdr、模型或登入，也不會動到這個 repo 的 `state/`、`logs/`。需要控制「pane 還在不在」的測試用假的 `herdr`，在 Windows 上會略過。
+
 ## 指令總覽
 
 | 用途 | 指令 |
