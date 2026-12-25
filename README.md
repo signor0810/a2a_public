@@ -34,7 +34,7 @@ a2a new-role <名稱>                 # 從 intern 建在 roles/<名稱>/，comm
 
 ## 公司內部（GitLab）
 
-GitHub 上的這個 repo 是上游，GitLab 是公司內的副本；公司內的修改不回傳。
+GitHub 和公司內的 GitLab 是兩個獨立的 repo，各自維護；公司內的修改不回傳。
 
 ```bash
 git clone https://github.com/signor0810/a2a_public.git a2a && cd a2a
@@ -44,4 +44,4 @@ git push -u origin main
 # 之後更新：git pull github main && git push origin main
 ```
 
-避免合併衝突：公司不改 `base/`（要改就在上游改）；公司自己的角色用不重複的名字放在 `roles/`。
+兩邊都可以改 `base/`，程式碼不必相同；從 GitHub 拉更新時，有衝突就依公司內的版本需要取捨。公司自己的角色用不重複的名字放在 `roles/`，可以減少衝突。

@@ -17,7 +17,7 @@ from a2a_lib.store import (
 )
 
 NAME_RE = r"[a-z][a-z0-9_-]{0,30}"
-_SKIP_TOP = {".git", ASSETS_DIR, "REVIEW.md", ".a2a_snapshot.json"}
+_SKIP_TOP = {".git", ASSETS_DIR, "_improve", "REVIEW.md", ".a2a_snapshot.json"}
 
 
 def _ignore(src_root):

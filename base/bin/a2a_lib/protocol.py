@@ -33,7 +33,7 @@ ENGINE_SKILL_NAMES = ("a2a",)  # provided by the engine (base/skills/); a role's
 
 
 def snapshot(role, dest):
-    """Copy the role package (without .git, assets/ and engine-provided skills) to <run>/role/."""
+    """Copy the role package (without .git, assets/, _improve/ and engine-provided skills) to <run>/role/."""
     pkg = role_pkg(role)
     sha, dirty = pkg_state(pkg)
     ver = role_cfg(role).get("version")
@@ -47,7 +47,7 @@ def snapshot(role, dest):
             tmp,
             ignore=lambda d, names: [
                 n for n in names
-                if n == ".git" or (n == ASSETS_DIR and Path(d) == pkg) or (n in ENGINE_SKILL_NAMES and Path(d) == pkg / "skills")
+                if n == ".git" or (n in (ASSETS_DIR, "_improve") and Path(d) == pkg) or (n in ENGINE_SKILL_NAMES and Path(d) == pkg / "skills")
             ],
         )
         (tmp / ".a2a_snapshot.json").write_text(

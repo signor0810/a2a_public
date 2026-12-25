@@ -4,3 +4,5 @@ __pycache__/
 .DS_Store
 # Local README backups (not published)
 README_local.md
+# Working files made while improving base/ or roles/ (see AGENTS.md)
+**/_improve/
