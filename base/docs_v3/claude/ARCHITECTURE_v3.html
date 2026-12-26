@@ -1060,7 +1060,8 @@ $ a2a call NewsCollecter --text "幫我開啟新聞臺，給我連結，看最�
 <tr><td><code>journal.md</code></td><td>agent</td><td>只追加：決策、問題、死路、人類介入</td></tr>
 <tr><td><code>work/</code></td><td>agent</td><td>所有中間產物與成品</td></tr>
 <tr><td><code>skills_draft/</code></td><td>agent</td><td>新 skill 的提案 <code>&lt;name&gt;/SKILL.md</code>（不改快照）</td></tr>
-<tr><td><code>retro.md</code></td><td>agent</td><td>交件前必寫</td></tr>
+<tr><td><code>retro.md</code></td><td>agent</td><td>交件前必寫；開頭五欄（<code>new</code>、<code>new_skills</code>、<code>new_checks</code>、<code>summary</code>、<code>evidence</code>）會進 run 卡</td></tr>
+<tr><td><code>card.json</code></td><td>a2a</td><td>run 卡，結案時產生：<code>facts</code> 是引擎記的事實，<code>worker</code> 是 retro 的五欄，對不上的列在 <code>warnings</code>（不擋結案）。<code>agent</code>／<code>model</code> 是最後一次用的；retry 換過的列在 <code>switched_from</code>。<code>verify_ok: null</code> 代表沒有驗證。<code>worker</code> 與 <code>warnings</code> 也寫進 <code>_index.jsonl</code>，prune 後還在</td></tr>
 <tr><td><code>result.md</code></td><td>a2a</td><td>由 <code>reply --type result</code> 寫入</td></tr>
 <tr><td><code>transcript.txt</code>、<code>sessions/</code></td><td>a2a</td><td>close 時存下畫面與 agent 的原始對話紀錄</td></tr>
 </table>
@@ -1846,6 +1847,7 @@ newscollecter_temp/                       role.yaml 的 workspace（可在 a2a_t
    ├─ retro.md         worker 的自我檢討（交 result 前必須先寫）
    ├─ journal.md       過程紀錄（引擎與 worker 都會寫）
    ├─ verify.json      close 時引擎跑 verify: 的結果
+   ├─ card.json        run 卡（結案時由 a2a 產生）
    ├─ sessions/        close 時收集的 agent 原始對話（usage 用）
    └─ transcript.txt   pane 內容備份
 </pre>

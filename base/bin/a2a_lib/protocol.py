@@ -14,6 +14,7 @@ import yaml
 from a2a_lib import budget as bg
 from a2a_lib import herdr as herdr_mod
 from a2a_lib.adapters import get_adapter
+from a2a_lib.card import build_card, write_card
 from a2a_lib.herdr import (
     agent_gone, agent_info, agent_state, herdr, live_panes, notify, prompt_confirmed, ring, screen,
 )
@@ -690,14 +691,16 @@ def cmd_close(a):
     if getattr(a, "recursive", False):
         tree_closed = _close_tree_children(run)
         meta = load_meta(run)
+    closed_before = meta["status"] == "closed"
     still = [c for c in meta["children"] if load_meta(c)["status"] != "closed"]
     if still and not a.force:
         die(f"children still open (close them first, or --recursive / --force): {still}")
-    warnings = []
+    warnings, verify_ok = [], None
     if a.verdict == "accepted":
         if bg.verify_specs(run) and not getattr(a, "no_verify", False):
             # Always re-run at accept: a cached {"ok": true} lives in meta.json, which the worker can write.
             rec = bg.run_verify(run)
+            verify_ok = rec["ok"]
             meta = update_meta(run, lambda m: m.update({"verify": {"ts": rec["ts"], "ok": rec["ok"], "n": len(rec["results"])}}))
             if not rec["ok"]:
                 bad = [r["cmd"] for r in rec["results"] if not r["ok"]]
@@ -757,6 +760,12 @@ def cmd_close(a):
             meta = update_meta(run, lambda m: m.update({"usage": u}))
     except Exception as e:  # usage is informational; never block a close
         journal(run, f"[a2a] token 用量讀取失敗：{e}")
+    card = {}
+    try:
+        card = build_card(run, meta, verify_ok=verify_ok, keep_absorbed=closed_before)
+        write_card(run, card)
+    except Exception as e:  # the card is for later review; never block a close
+        journal(run, f"[a2a] run 卡寫入失敗：{e}")
     active_runs_remove(run)
     journal(run, f"[close] caller 結案，verdict={a.verdict}")
     index_add({"path": run.as_posix(), "event": "close", "verdict": a.verdict, "ts": now()})
@@ -774,6 +783,8 @@ def cmd_close(a):
             "role_version": meta.get("role_version"),
             "role_sha": meta.get("role_sha"),
             "usage": (meta.get("usage") or {}).get("total"),
+            "worker": card.get("worker"),       # also here: `a2a prune` deletes the run folder with its card
+            "warnings": card.get("warnings"),
             "attempts": [
                 {
                     "agent": x["agent"],

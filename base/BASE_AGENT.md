@@ -18,6 +18,7 @@
 | `skills_draft/` | 你 | 臨時／提案 skill 放 `<name>/SKILL.md`（不改快照） |
 | `retro.md` | 你 | 交件前必寫 |
 | `result.md` | a2a | 由 `reply --type result` 寫入 |
+| `card.json` | a2a | 結案時產生的 run 卡，不要寫 |
 
 - 這個工作區裡的操作都已預設核准，你不會被權限問題擋住。**只寫自己的 run 目錄**，除非 task.md 明確給了其他寫入範圍。
 - 角色記憶（`LESSONS.md`、`memory/`）是**唯讀**的。想改什麼，寫進 `retro.md` 當提案。
@@ -69,9 +70,16 @@ a2a reply --type result      --file work/result.md         --run <run>   # 必�
 ## 6. 記錄
 
 - `journal.md` 記：決策、問題、解法、死路、`[人類介入]`、`[feedback #N]`。不要記流水帳。可以用 `a2a note "…" --run <run>`。
-- `retro.md`（交件前必寫）：
+- `retro.md`（交件前必寫）。**第一行就是 `---`**，五欄都要寫，前面不能有標題或空行；引擎用它產生 run 卡：
 
 ```markdown
+---
+new: true                      # 這次有沒有做出以後能重用的新東西；沒有就寫 false，下面兩個清單寫 []
+new_skills: [foo]              # 新 skill 的名稱，要和 skills_draft/<name>/ 一致
+new_checks: []                 # 新的驗證方法名稱
+summary: "一句話，這次改了什麼"   # 用引號包起來
+evidence: [work/compare.md]    # 證據檔案，相對於 run 目錄；沒有就寫 []
+---
 ## 這次做了什麼
 ## 卡住或繞路的地方，以及怎麼解決
 ## 人類介入了什麼
