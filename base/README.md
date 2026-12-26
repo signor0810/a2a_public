@@ -12,6 +12,7 @@
 | `create_role_guide.md` | 從角色草稿建立第一版角色包時照著做的 prompt（只管 A2A 相容） |
 | `skills/a2a/` | 引擎提供的派工手冊（只給 `can_call` 不是 `[]` 的角色） |
 | `a2a.config.yaml` | 每台電腦共用的設定：預算、`agents.<key>.*` |
+| `machines/` | 各台電腦（Windows、DGX）實際的設定紀錄，以及三個環境怎麼同步 |
 | `MACHINE_SETUP.md`、`config.local.example.yaml` | 每台電腦自己的路徑怎麼設（`~/.config/a2a/config.yaml`，不進 git） |
 | `registry.yaml` | 角色登記表：角色名稱 → 角色包路徑 |
 | `../roles/<role>/`（`roles_root`） | 角色包：`role.yaml`、`ROLE.md`、`skills/`、`tools/`、`LESSONS.md`、`memory/`、`evals/`、`CHANGELOG.md`、`assets/`（gitignored） |

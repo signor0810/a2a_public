@@ -1,0 +1,20 @@
+# 外部 Windows 的 a2a 設定紀錄。說明見 README.md。
+# 複製到 D:/AppData_Moved/.config/a2a/config.yaml，並用環境變數 A2A_LOCAL_CONFIG 指過去。
+# 規則：產生的資料一律放 D 槽，不放 C 槽。
+workspace_fallback: D:/scratch
+agent_home: D:/a2a_profiles/agent_home      # 不設會用家目錄，也就是 C 槽
+vars:
+  python: C:/Python313/python.exe
+  uv: C:/Python313/Scripts/uv.exe
+  mcp_root: D:/Local_mcp_server
+agents:                                     # OpenCode 只在 DGX 用，這裡不設
+  claude:
+    session_root: D:/ClaudeData/projects
+  agy:
+    session_root: D:/AppData_Moved/.gemini/antigravity-cli/conversations
+  cursor:
+    command_bin: D:/Tools/cursor-agent/bin/cursor-agent.cmd
+    session_root: D:/Tools/cursor-agent/home/chats
+role_vars:
+  coach:
+    state_dir: D:/scratch/coach_temp/state
