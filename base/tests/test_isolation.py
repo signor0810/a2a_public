@@ -1,6 +1,7 @@
 """A worker loads only the role's settings, and a run never touches role packages (A17)."""
 import json
 import os
+import subprocess
 import sys
 
 import pytest
@@ -112,6 +113,15 @@ def test_agy_is_isolated_once_its_own_home_is_logged_in(a2a, tmp_path):
     (clean / "logged_in").touch()
     plan = launch_plan(a2a, "agy", tmp_path)
     assert plan["env"]["HOME"] == clean.as_posix() and plan["problem"] is None
+
+
+def test_agy_stops_at_the_run_folder_but_git_does_not(a2a, tmp_path):
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    launch_plan(a2a, "agy", tmp_path)
+    assert (tmp_path / "cwd" / ".hg").is_dir()
+    top = subprocess.run(["git", "-C", str(tmp_path / "cwd"), "rev-parse", "--show-toplevel"],
+                         capture_output=True, text=True, check=True).stdout.strip()
+    assert os.path.samefile(top, tmp_path)
 
 
 def test_improving_a_role_while_its_run_is_active(a2a):

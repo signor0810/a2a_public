@@ -1364,7 +1364,7 @@ vars:
 <tr><th>agent</th><th>做法</th></tr>
 <tr><td>Claude Code</td><td><code>--setting-sources project,local --strict-mcp-config</code> 排除個人設定；每個 run 的 <code>.a2a/claude_settings.json</code> 用 <code>claudeMdExcludes</code>、<code>skillOverrides</code>、<code>Agent(…)</code> deny 排除上層資料夾的東西，並關掉自動記憶。沿用你的登入</td></tr>
 <tr><td>OpenCode v2</td><td>家目錄換成 <code>&lt;agent_home&gt;/opencode</code>，只帶入 provider 與 model 設定；<code>--standalone</code> 不共用背景服務；<code>OPENCODE_CONFIG_PROJECT_DISABLE=1</code> 關掉往上層找設定，改用 <code>OPENCODE_CONFIG</code> 指定 run 自己的 <code>opencode.json</code></td></tr>
-<tr><td>agy</td><td>家目錄換成 <code>&lt;agent_home&gt;/agy</code>，要先登入一次；沒登入時不隔離並警告</td></tr>
+<tr><td>agy</td><td>家目錄換成 <code>&lt;agent_home&gt;/agy</code>，要先登入一次；沒登入時不隔離並警告。run 資料夾裡的空 <code>.hg</code> 讓 agy 把 run 當成 repo 根目錄，不讀上層的 <code>AGENTS.md</code>、<code>.agents/</code>；git 指令不受影響</td></tr>
 <tr><td>Cursor</td><td>還沒有驗證過的做法，會警告</td></tr>
 </table>
 <p>設定步驟見 <code>base/MACHINE_SETUP.md</code> 第 4 節。</p>

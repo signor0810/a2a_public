@@ -50,6 +50,12 @@ class AgyAdapter(AgentAdapter):
         return {}, (f"agy 還沒有隔離用的登入，worker 會讀到你個人的設定。只要做一次：用 HOME={self.agent_home().as_posix()} "
                     "啟動 agy 並登入（見 base/MACHINE_SETUP.md）")
 
+    def prepare_workspace(self, cwd, *args, **kw):
+        # agy reads AGENTS.md, rules and skills of every folder up to the repository root. An empty .hg makes the
+        # run that root (agy 1.6.4), while git still finds the project's own repository from here.
+        (Path(cwd) / ".hg").mkdir(parents=True, exist_ok=True)
+        return super().prepare_workspace(cwd, *args, **kw)
+
     def _session_root(self, att):
         home = ((att or {}).get("env") or {}).get("HOME")
         return f"{home}/.gemini/antigravity-cli/conversations" if home else super()._session_root(att)

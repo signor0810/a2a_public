@@ -50,7 +50,7 @@ worker 只載入角色快照和 a2a 寫進 run 資料夾的設定。你個人的
 |---|---|---|
 | Claude Code | 啟動參數＋每個 run 的設定檔；沿用你的登入 | 不用 |
 | OpenCode（v2） | 乾淨的家目錄 `<agent_home>/opencode`，只從你的設定帶入 provider 和 model | 不用 |
-| agy | 乾淨的家目錄 `<agent_home>/agy` | 登入一次，見下面 |
+| agy | 乾淨的家目錄 `<agent_home>/agy`；run 資料夾放一個空的 `.hg`，讓它不再往上層找 | 登入一次，見下面 |
 | Cursor | 還沒有驗證過的做法 | 無 |
 
 沒有隔離成功時照樣派工，但會印出警告、寫進 run 的 `journal.md`。`a2a doctor` 的 `agents.<agent>.isolated` 看得到目前狀態。
