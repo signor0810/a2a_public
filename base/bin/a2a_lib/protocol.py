@@ -1,10 +1,10 @@
-"""Runtime protocol state machine: snapshot, guard, launch, call/send/reply/close/retry/adopt/inbox/ack/watch."""
-import hashlib
+"""Runtime protocol state machine: snapshot, launch, call/send/reply/close/retry/adopt/inbox/ack/watch."""
 import json
 import os
 import re
 import secrets
 import shutil
+import sys
 import time
 from datetime import datetime
 from pathlib import Path
@@ -19,11 +19,11 @@ from a2a_lib.herdr import (
 )
 from a2a_lib.store import (
     ACTIVE, ASSETS_DIR, CFG, LOCAL_CONFIG, REPLY_STATUS, ROOT, TOOL, active_cache_age_s, active_run_paths, active_runs_add,
-    active_runs_remove, add_message_locked, all_runs, append_ws_index, asset_fingerprint, atomic_write_json,
-    atomic_write_text, body_from, clear_pane_run, die, find_team, git, index_add, init_meta, journal,
+    active_runs_remove, add_message_locked, all_runs, append_ws_index, asset_fingerprint,
+    atomic_write_text, body_from, clear_pane_run, die, find_team, index_add, init_meta, journal,
     last_activity, list_notify_projects, load_meta, load_team, locked, my_run, now, parse_front_matter,
     parse_var_args, pkg_state, read_events, read_index, read_master_pane, record_master_pane,
-    register_notify_project, registry, reindex_active_runs, resolve_role_vars, resolve_run, role_assets, role_cfg, engine_skills,
+    register_notify_project, reindex_active_runs, resolve_role_vars, resolve_run, role_assets, role_cfg, engine_skills,
     role_mcp, role_model, role_pkg, role_ws, run_label, scan_ancestors, set_log_run, update_meta,
     write_events,
 )
@@ -57,28 +57,6 @@ def snapshot(role, dest):
             shutil.rmtree(dest, ignore_errors=True)
         os.replace(tmp, dest)
     return dest, {"version": ver, "sha": sha, "dirty": bool(dirty), "tag": tag, "snapshot": dest.as_posix()}
-
-
-def guard_baseline():
-    return {p.as_posix(): list(pkg_state(p)) for p in (role_pkg(r) for r in (registry().get("roles") or {}))}
-
-
-def _guard_file(run):
-    return Path(run) / ".a2a" / "guard.json"
-
-
-def _load_guard_baseline(run, meta):
-    gf = _guard_file(run)
-    if gf.exists():
-        try:
-            return json.loads(gf.read_text(encoding="utf-8"))
-        except (json.JSONDecodeError, OSError):
-            pass
-    return meta.get("pkg_baseline") or {}
-
-
-def _save_guard_baseline(run, baseline):
-    atomic_write_json(_guard_file(run), baseline)
 
 
 PENDING_BACKOFF_S = 20
@@ -160,101 +138,31 @@ def asset_check(run, meta):
     return hits, new_fps
 
 
-def guard_check(run, meta, pkg_snapshot=None, seen_alerts=None):
-    """Detect changes across ALL registered role packages; stash per guard_mode; store baseline in .a2a/guard.json."""
-    base = _load_guard_baseline(run, meta)
-    asset_hits, new_fps = asset_check(run, meta)
-    mode = CFG.get("guard_mode", "stash_self")
-    self_pkg = role_pkg(meta["role"]).resolve().as_posix()
-    hits = []
-    updated_base = dict(base)
-    for pkg, before in base.items():
-        if not Path(pkg).exists():
-            continue
-        sha0, st0 = before if isinstance(before, list) else (None, before)
-        if pkg_snapshot is not None and pkg in pkg_snapshot:
-            sha1, now_st = pkg_snapshot[pkg]
-        else:
-            sha1, now_st = pkg_state(Path(pkg))
-        diff_hash = hashlib.sha256(f"{sha1 or ''}\n{now_st}".encode("utf-8")).hexdigest()[:12]
-        if sha0 and sha1 != sha0:
-            hits.append({
-                "ts": now(),
-                "package": pkg,
-                "changes": f"HEAD moved {sha0} -> {sha1}（查 git log）",
-                "stashed": False,
-                "kind": "commit",
-                "diff_hash": diff_hash,
-            })
-            updated_base[pkg] = [sha1, now_st]
-        if now_st == st0:
-            continue
-        is_self = Path(pkg).resolve().as_posix() == self_pkg
-        restored = False
-        if st0 != "":
-            kind = "dirty_before"
-        elif mode == "stash_all" or (mode == "stash_self" and is_self):
-            rc, _ = git(pkg, "stash", "push", "--include-untracked", "-m", f"a2a-guard {meta['run_id']}", "--", ".")
-            restored = rc == 0
-            kind = "stashed" if restored else "dirty_before"
-            if restored:
-                post_state = list(pkg_state(Path(pkg)))
-                updated_base[pkg] = post_state
-                if pkg_snapshot is not None:
-                    pkg_snapshot[pkg] = post_state
-        elif not is_self:
-            kind = "other_role_dirty"
-        else:
-            kind = "dirty_alert"
-        if not restored:
-            updated_base[pkg] = [sha1, now_st]
-        hits.append({
-            "ts": now(),
-            "package": pkg,
-            "changes": now_st[:400],
-            "stashed": restored,
-            "kind": kind,
-            "diff_hash": diff_hash,
-        })
-    all_hits = hits + asset_hits
-    if all_hits or new_fps:
-        if hits:
-            _save_guard_baseline(run, updated_base)
-        def _record_hits(m):
-            for name, fp in new_fps.items():
-                if name in (m.get("assets") or {}):
-                    m["assets"][name]["fingerprint"] = fp
-            if all_hits:
-                # Store summary only in meta.json (no full baseline)
-                m.setdefault("violations", []).extend(all_hits)
-        update_meta(run, _record_hits)
-        alerts_to_send = []
-        for h in asset_hits:
-            key = (h["package"], h["kind"], h["changes"])
-            if seen_alerts is None or key not in seen_alerts:
-                if seen_alerts is not None:
-                    seen_alerts.add(key)
-                alerts_to_send.append(
-                    f"violation：唯讀的角色資產在執行中被修改（無法自動還原，請自行檢查）：{h['package']}\n\n{h['changes']}"
-                )
-        why_map = {
-            "commit": "，有新的 commit（只警報，不還原；若是你自己 commit 的可以忽略）",
-            "stashed": "，已 git stash 還原",
-            "dirty_before": "，啟動前就有未 commit 的修改，未自動還原",
-            "other_role_dirty": "，非本 run 角色，依 guard_mode 僅警報不還原",
-            "dirty_alert": "，依 guard_mode=alert_only 僅警報不還原",
-        }
-        for h in hits:
-            key = (h["package"], h["kind"], h["diff_hash"])
-            if seen_alerts is not None and key in seen_alerts:
+def assets_guard(run, meta, seen_alerts=None):
+    """Report read-only assets that changed during the run. They are used in place, unlike the role package:
+    a run works from its own snapshot, so changing roles/ (improving a role) never concerns a run."""
+    hits, new_fps = asset_check(run, meta)
+    if not hits:
+        return hits
+
+    def _record_hits(m):
+        for name, fp in new_fps.items():
+            if name in (m.get("assets") or {}):
+                m["assets"][name]["fingerprint"] = fp
+        m.setdefault("violations", []).extend(hits)
+    update_meta(run, _record_hits)
+    alerts_to_send = []
+    for h in hits:
+        key = (h["package"], h["kind"], h["changes"])
+        if seen_alerts is not None:
+            if key in seen_alerts:
                 continue
-            if seen_alerts is not None:
-                seen_alerts.add(key)
-            alerts_to_send.append(
-                f"violation：角色包 {Path(h['package']).name} 在執行中被修改" + why_map[h["kind"]] + f"\n\n{h['changes']}"
-            )
-        _emit_alerts(run, alerts_to_send)
-    return all_hits
+            seen_alerts.add(key)
+        alerts_to_send.append(
+            f"violation：唯讀的角色資產在執行中被修改（無法自動還原，請自行檢查）：{h['package']}\n\n{h['changes']}"
+        )
+    _emit_alerts(run, alerts_to_send)
+    return hits
 
 
 def caller_target(meta):
@@ -383,26 +291,6 @@ def launch(run, meta, agent_key, model, direction):
     cwd_mode = caps.get("cwd_mode", "ws")
     cwd = Path(run) if cwd_mode == "run" else ws
 
-    if cwd_mode == "run":
-        markers = adapter.inherit_markers()
-        ws_hits = [m for m in markers if (ws / m).exists()]
-        if ws_hits:
-            meta.update(update_meta(run, lambda m: m.update({"status": "launch_failed"})))
-            journal(
-                run,
-                f"[a2a] launch_failed：{ws.as_posix()} 根目錄存在 {agent_key} 會繼承的設定 {ws_hits}，"
-                f"在 cwd_mode=run 下會造成污染。請先執行 `a2a doctor --clean-ws {meta['role']}` 歸檔舊設定。",
-            )
-            return False, f"inherited config in {ws.as_posix()}: {ws_hits}; run `a2a doctor --clean-ws {meta['role']}`"
-        anc_hits = scan_ancestors(ws.parent, markers)
-        if anc_hits:
-            formatted = [f"{anc.as_posix()}/{m}" for anc, m in anc_hits]
-            journal(
-                run,
-                f"[a2a] warning：工作區上層祖先目錄存在 {agent_key} 會繼承的設定 {formatted}，"
-                "可能影響 run 隔離性（請檢查並清理上層設定，或執行 a2a doctor）。",
-            )
-
     try:
         snap, info = snapshot(meta["role"], Path(run) / "role")
     except OSError as e:
@@ -410,8 +298,6 @@ def launch(run, meta, agent_key, model, direction):
         journal(run, f"[a2a] 準備角色快照失敗：{e}")
         return False, f"prepare failed: {e}"
 
-    baseline = guard_baseline()
-    _save_guard_baseline(run, baseline)
     (Path(run) / "skills_draft").mkdir(exist_ok=True)
     model = model or CFG["agents"][agent_key].get("default_model")
     mcp = role_mcp(snap)
@@ -451,9 +337,8 @@ def launch(run, meta, agent_key, model, direction):
         for n, a in assets.items()
     }
     perm = rt.get("permission_mode", "auto")
-    profile = rt.get("profile") or (CFG.get("agents") or {}).get(agent_key, {}).get("profile") or "default"
-    extra_env = adapter.build_env(profile, CFG.get("vars") or {})
     try:
+        extra_env, not_isolated = adapter.isolate(cwd)
         sid = adapter.prepare_session(cwd)
         eng = engine_skills(yaml.safe_load((snap / "role.yaml").read_text(encoding="utf-8")))
         ctx = adapter.prepare_workspace(cwd, snap, mcp, assets, CFG.get("vars") or {}, perm, model=model, engine_skills=eng)
@@ -461,6 +346,12 @@ def launch(run, meta, agent_key, model, direction):
         meta.update(update_meta(run, lambda m: m.update({"status": "launch_failed"})))
         journal(run, f"[a2a] 準備執行工作目錄失敗：{e}")
         return False, f"prepare failed: {e}"
+    if not_isolated:
+        above = [f"{d.as_posix()}/{m}" for d, m in scan_ancestors(cwd.parent, adapter.inherit_markers())]
+        if above:
+            not_isolated += f"；上層資料夾也有它會讀的設定：{above}"
+        journal(run, f"[a2a] 沒有完全隔離：{not_isolated}")
+        print(f"a2a warning: {not_isolated}", file=sys.stderr)
     skills = ctx.get("skills", [])
     ctx["session_id"] = sid
     cmd = adapter.build_command(CFG["agents"][agent_key], model, perm, ctx)
@@ -477,8 +368,8 @@ def launch(run, meta, agent_key, model, direction):
         "session_id": sid,
     }
     if extra_env:
-        att["profile"] = profile
         att["env"] = extra_env
+    att["isolated"] = not not_isolated
 
     def _pre_split(m):
         m.update({
@@ -636,7 +527,6 @@ def cmd_call(a):
         from a2a_lib.store import guide_stale
         st = guide_stale(team_path)
         if st:
-            import sys
             print(f"a2a warning: {st}", file=sys.stderr)
 
     want_model = role_model(rt, want, a.model)
@@ -816,11 +706,11 @@ def cmd_close(a):
         if cf and not bg.result_has_degraded(run):
             warnings.append(f"accepted with failed/abandoned children but result.md has no `degraded:` list: {[c['run'] for c in cf]}")
             meta = update_meta(run, lambda m: m.update({"child_failures": cf}))
-    guard_check(run, meta)
+    assets_guard(run, meta)
     meta = load_meta(run)
     if a.verdict == "accepted" and meta.get("violations"):
         kinds = sorted({v.get("kind", "?") for v in meta["violations"]})
-        warnings.append(f"accepted although role packages/assets changed during this run ({', '.join(kinds)}); "
+        warnings.append(f"accepted although read-only assets changed during this run ({', '.join(kinds)}); "
                         f"check meta.json violations before trusting or promoting it")
     save_transcript(run, meta)
     captured_sid = None
@@ -902,9 +792,8 @@ def cmd_close(a):
         if a.verdict != "accepted":
             warnings.append("--save-eval ignored: only accepted runs become eval cases")
         else:
-            out["eval_case"] = bg.save_eval(run, meta, active_run_paths()).as_posix()
+            out["eval_case"] = bg.save_eval(run, meta).as_posix()
     if warnings:
-        import sys
         for w in warnings:
             print(f"a2a warning: {w}", file=sys.stderr)
         out["warnings"] = warnings
@@ -916,7 +805,7 @@ def cmd_save_eval(a):
     meta = load_meta(run)
     if meta.get("verdict") != "accepted":
         die(f"{meta['run_id']} is not closed as accepted (verdict={meta.get('verdict')})", 2)
-    print(json.dumps({"run_id": meta["run_id"], "eval_case": bg.save_eval(run, meta, active_run_paths()).as_posix()}, ensure_ascii=False))
+    print(json.dumps({"run_id": meta["run_id"], "eval_case": bg.save_eval(run, meta).as_posix()}, ensure_ascii=False))
 
 
 def cmd_retry(a):
@@ -998,7 +887,7 @@ def cmd_retry(a):
 
 
 def _close_as_run(run, meta, verdict):
-    guard_check(run, meta)
+    assets_guard(run, meta)
     meta = load_meta(run)
     save_transcript(run, meta)
     j = (Path(run) / "journal.md").read_text(encoding="utf-8")
@@ -1091,7 +980,7 @@ def cmd_reply(a):
     meta0 = load_meta(run)
     if meta0.get("depth") == 0 or meta0.get("mode") == "as":
         die("legacy top-level `a2a as` run has no caller; close it with `a2a close`")
-    guard_check(run, meta0)
+    assets_guard(run, meta0)
     result_meta = None
     if a.type == "result":
         if not (run / "retro.md").exists():
@@ -1101,7 +990,6 @@ def cmd_reply(a):
         except ValueError as e:
             die(f"invalid result front matter: {e}", 2)
         if fm is None:
-            import sys
             print("a2a warning: result.md 缺少 YAML front matter（建議依 BASE_AGENT §9 補上）", file=sys.stderr)
         else:
             if "status" in fm and fm["status"] not in ("succeeded", "partial"):
@@ -1129,7 +1017,6 @@ def cmd_reply(a):
             result_meta = fm
         cf = bg.child_failures(meta0)
         if cf and not (fm or {}).get("degraded"):
-            import sys
             print("a2a warning: 有子 run 失敗或被放棄，但 result.md front matter 沒有 `degraded:` 清單說明缺了什麼："
                   f"{[c['run'] for c in cf]}", file=sys.stderr)
             update_meta(run, lambda m: m.update({"child_failures": cf}))
@@ -1406,7 +1293,6 @@ def watch_once():
         reindex_active_runs()
     panes = live_panes()
     active = active_run_paths()
-    global_snap = guard_baseline() if active else {}  # V5: no git scans while nothing is running
     seen_alerts = set()
     report = []
     for r in active:
@@ -1423,9 +1309,9 @@ def watch_once():
                 _emit_alerts(r, [wa[1]])
             meta = update_meta(r, lambda m: m.update({"budget_wall_alerted": wa[0]}))
             report.append(f"{meta['run_id']}: {wa[1]}")
-        viol = bool(guard_check(r, meta, pkg_snapshot=global_snap, seen_alerts=seen_alerts))
+        viol = bool(assets_guard(r, meta, seen_alerts=seen_alerts))
         if viol:
-            report.append(f"{meta['run_id']}: role package VIOLATION")
+            report.append(f"{meta['run_id']}: read-only asset VIOLATION")
             meta = load_meta(r)
 
         delivered_seqs, retried, exhausted = [], {}, []

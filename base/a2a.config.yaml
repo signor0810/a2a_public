@@ -4,7 +4,6 @@
 max_depth: 3                          # 呼叫鏈最多幾層（depth-0 不算）
 default_direction: right              # 新 worker pane 從 caller pane 往哪邊切
 launch_timeout_s: 90                  # 等 Herdr 認出 agent 的上限
-guard_mode: stash_self                # stash_self | alert_only | stash_all
 # Master 在 shell 裡叫 a2a 的指令（寫進 A2A.md 和 /a2a 指令）。不設＝<vars.python 或目前執行 a2a 的 python> <a2a.py 完整路徑>。
 # 設成 PATH 上的 a2a（bin/a2a.cmd）或公司 PATH 上的 wrapper script（agent 的 shell 工具多半不載入 alias），Cursor 才能只放行 Shell(a2a)，不必放行所有 python。
 # master_tool: a2a
@@ -39,7 +38,7 @@ watch:
 
 # 信任對話框：在角色工作區啟動時，畫面出現 detect 任一字串，就把游標移到 accept 那一項並按 Enter
 trust_dialog:
-  detect: ["trust this folder", "Do you trust the contents", "Is this a project you created or one you trust"]
+  detect: ["trust this folder", "trust this repository", "Do you trust the contents", "Is this a project you created or one you trust"]
   accept: ["Yes, I trust this folder", "Yes, proceed", "Yes, I trust"]
 
 # vars（供 mcp.json 的 {名稱} 替換）和 role_vars（各角色在這台的路徑）都是機器值，寫在本機設定檔。
@@ -50,7 +49,6 @@ agents:
   claude:
     command_bin: claude
     cwd_mode: run
-    profile: minimal
   agy:
     command_bin: agy
     cwd_mode: run
@@ -60,4 +58,3 @@ agents:
   opencode:
     command_bin: opencode
     cwd_mode: run
-    profile: default

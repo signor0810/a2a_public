@@ -176,7 +176,6 @@ trust_dialog:
   accept: ["Yes, I trust this folder", "Yes, proceed", "Yes, I trust"]
 vars:
   python: /usr/bin/python3
-  minimal_claude_dir: /home/&lt;you&gt;/a2a/profiles/minimal/claude
 agents:
   cursor:
     command_bin: /home/&lt;you&gt;/a2a/bin_wrappers/cursor-agent-a2a
@@ -186,11 +185,9 @@ agents:
     command_bin: /home/&lt;you&gt;/a2a/bin_wrappers/autopilot-a2a
     default_model: "&lt;公司預設模型，照 autopilot-a2a models 的寫法&gt;"
     cwd_mode: run
-    profile: default
   claude:
     command_bin: claude
-    cwd_mode: run
-    profile: minimal                  # session 自動從 minimal_claude_dir/projects 收</code></pre>
+    cwd_mode: run</code></pre>
 <p class="small">只要寫和預設不同的值；沒用到的 agent 不用寫，<code>a2a doctor</code> 找不到它的執行檔時只會提醒。</p>
 
 <h3>4.2 <code>~/a2a/base/registry.yaml</code></h3>
@@ -210,7 +207,7 @@ roles:
 <tr><td>2</td><td><code>a2a doctor</code></td><td>Herdr、每個 agent 的 <code>command_bin</code> 找得到可執行檔（<code>agents</code> 欄）、vars 路徑、工作區上層沒有會被繼承的設定</td><td>照提示修；工作區上層有 <code>.cursor</code>、<code>.claude</code>、<code>AGENTS.md</code>、<code>opencode.json</code> 就換位置（家目錄本身不檢查）</td></tr>
 <tr><td>3</td><td><code>a2a doctor --agent cursor</code></td><td>真的開一個最小 run：啟動、skill、假 MCP、session 回收都 ok</td><td>啟動逾時 → §5.1；session 收不到 → <code>session_root</code></td></tr>
 <tr><td>4</td><td><code>a2a doctor --agent opencode</code></td><td>同上</td><td>參數不相容 → §6.2</td></tr>
-<tr><td>5</td><td><code>a2a doctor --agent claude --profile minimal</code></td><td>同上</td><td>先做 §6.3 的 minimal profile 登入</td></tr>
+<tr><td>5</td><td><code>a2a doctor --agent claude</code></td><td>同上</td><td>§6.3</td></tr>
 <tr><td>6</td><td>在 §8 的專案資料夾（隊伍已把 intern 指定為 opencode）：<code>a2a doctor --role intern</code></td><td>✓ 與秒數，括號註明設定來自 <code>a2a_team.yaml</code></td><td>✗ 時會列出正確的模型名稱</td></tr>
 <tr><td>7</td><td><code>cd ~/a2a/base &amp;&amp; python3 -m unittest discover -s tests</code></td><td>*57 項 OK（約 3 分鐘）</td><td>失敗的項目回報維護者（Windows 以外沒跑過）</td></tr>
 </table>
@@ -254,10 +251,8 @@ overrides:
     perm_arg: {ask: "", auto: "--yes"}</code></pre>
 
 <h3>6.3 Claude Code</h3>
-<p>Claude worker 預設用 <b>minimal profile</b>：用一個乾淨的設定目錄啟動，不載入你個人的 plugin、skill、CLAUDE.md。這個目錄要先登入一次：</p>
-<pre><code>mkdir -p ~/a2a/profiles/minimal/claude
-env CLAUDE_CONFIG_DIR=$HOME/a2a/profiles/minimal/claude claude      # 在裡面 /login，完成後離開</code></pre>
-<div class="callout warn"><b>公司的 Claude 連線設定要搬過去。</b>如果公司是用 <code>~/.claude/settings.json</code> 的 <code>env</code>、<code>apiKeyHelper</code> 之類設定連到公司的閘道，minimal profile 讀不到它們，worker 會無法連線。把那幾個鍵複製到 <code>~/a2a/profiles/minimal/claude/settings.json</code>，或在本機設定檔改 <code>profile: default</code>（會載入你的個人設定）。這個目錄有登入憑證，不要分享、不要放進 git。</div>
+<p>Claude worker 沿用你的登入，但不載入你個人的 plugin、skill、CLAUDE.md、hook 和 MCP（做法見 <code>base/MACHINE_SETUP.md</code> 第 4 節）。不需要另外登入。</p>
+<div class="callout warn"><b>公司的 Claude 連線設定要放在 shell。</b>如果公司是用 <code>~/.claude/settings.json</code> 的 <code>env</code>、<code>apiKeyHelper</code> 連到閘道，worker 讀不到它們，會無法連線。改成在 shell 的啟動檔（例如 <code>~/.bashrc</code>）export 同樣的變數，<code>apiKeyHelper</code> 改成 <code>export ANTHROPIC_AUTH_TOKEN="$(那個指令)"</code>。這個做法還沒在公司環境測過。</div>
 <p>Claude 當最上層：<code>a2a team init</code> 會寫 <code>.claude/commands/a2a.md</code>；在專案的 <code>CLAUDE.md</code> 加一行 <code>@A2A.md</code>。</p>
 
 <h2 id="i7">7. Hermes（pliny model）：還不能用（已凍結）</h2>
@@ -293,9 +288,9 @@ cursor_agent
 <tr><td><code>a2a: Command not found</code></td><td>PATH 沒設或沒重開 shell</td><td>§2；tcsh 改完 <code>.cshrc</code> 後 <code>rehash</code></td></tr>
 <tr><td>doctor 警告 <code>agents.cursor.command_bin 找不到可執行檔</code>（或 opencode）</td><td>本機設定檔寫了 alias 名稱</td><td>改指向 §3 的腳本</td></tr>
 <tr><td>worker pane 開了，一直沒開始工作，最後 <code>launch_failed</code></td><td>Herdr 認不出 agent，或卡在信任對話框</td><td>§5.1；看 pane 畫面，必要時把對話框文字加進 <code>trust_dialog</code></td></tr>
-<tr><td><code>inherited config in …</code></td><td>工作區根目錄有 agent 設定檔</td><td><code>a2a doctor --clean-ws &lt;role&gt;</code></td></tr>
+<tr><td><code>a2a warning: … 還沒有…隔離</code></td><td>這個 agent 會讀到你個人的設定；run 照樣執行</td><td><code>base/MACHINE_SETUP.md</code> 第 4 節</td></tr>
 <tr><td>模型名稱錯誤被拒（<code>preflight:</code>）</td><td>和 CLI 的模型清單不是一字不差</td><td>用錯誤訊息列出的名稱</td></tr>
-<tr><td>Claude worker 連不上</td><td>minimal profile 沒有公司的連線設定</td><td>§6.3</td></tr>
+<tr><td>Claude worker 連不上</td><td>worker 不讀 <code>~/.claude/settings.json</code> 裡的公司連線設定</td><td>§6.3</td></tr>
 <tr><td>門鈴跑到別的 pane</td><td>在另一個終端機執行了 <code>a2a call</code></td><td>在最上層 agent 的 pane 裡執行；已發生就 <code>a2a inbox --all</code>、<code>a2a adopt &lt;run&gt;</code></td></tr>
 </table>
 

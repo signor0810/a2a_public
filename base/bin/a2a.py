@@ -185,7 +185,6 @@ def main():
     p.add_argument("--clean-ws", nargs="?", const=None, default=False, metavar="ROLE", help="archive residual settings in <role>_temp root to _legacy/")
     p.add_argument("--agent", help="run a minimal diagnostic run for an agent")
     p.add_argument("--cwd-mode", choices=["run", "ws"], help="override cwd_mode for --agent diagnostic")
-    p.add_argument("--profile", choices=["default", "minimal"], help="override profile for --agent diagnostic")
     p.add_argument("--role", help="quick model test: send one prompt with the role's agent/model (no pane, no run)")
     p.add_argument("--fallbacks", action="store_true", help="with --role: also test runtime.fallbacks")
     p.add_argument("--model", help="with --role: test this model instead of the role's")

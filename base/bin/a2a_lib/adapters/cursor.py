@@ -4,7 +4,6 @@ import subprocess
 from pathlib import Path
 
 from a2a_lib.adapters import AgentAdapter
-from a2a_lib.store import default_local_dir
 from a2a_lib.store import fill, merge_json
 
 
@@ -54,12 +53,6 @@ class CursorAdapter(AgentAdapter):
 
     def inherit_markers(self):
         return [".cursor", ".claude", ".agents", "AGENTS.md"]
-
-    def build_env(self, profile, vars_cfg):
-        if profile == "minimal":
-            p = (vars_cfg or {}).get("minimal_cursor_dir") or default_local_dir("a2a_profiles", "minimal", "cursor")
-            return {"CURSOR_CONFIG_DIR": Path(str(p)).as_posix()}
-        return {}
 
     def prepare_session(self, cwd):
         a = self.cfg()

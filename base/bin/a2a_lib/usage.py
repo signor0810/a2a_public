@@ -3,7 +3,7 @@
 Supported sources (2026-12-07):
   claude   : Claude Code transcript .jsonl  — assistant lines carry message.usage
   agy      : brain/<conversation>/.system_generated/logs/transcript_full.jsonl — PLANNER_RESPONSE lines
-  opencode : `opencode session export` JSON — messages[].info.tokens
+  opencode : `opencode session export` JSON — messages[].tokens (v1: messages[].info.tokens)
   cursor   : no token data in its chat store → reported as unsupported
 Field meaning (same across agents):
   input        new input tokens not served from cache (claude: input_tokens; agy: input_tokens)
@@ -89,10 +89,10 @@ def parse_opencode(path):
     for m in data.get("messages") or []:
         info = m.get("info") or m
         t = info.get("tokens")
-        if info.get("role") != "assistant" or not t:
+        if (info.get("role") or info.get("type")) != "assistant" or not t:
             continue
         c = t.get("cache") or {}
-        _add_call(s, info.get("modelID"), t.get("input") or 0, c.get("write") or 0, c.get("read") or 0,
+        _add_call(s, info.get("modelID") or (info.get("model") or {}).get("id"), t.get("input") or 0, c.get("write") or 0, c.get("read") or 0,
                   (t.get("output") or 0) + (t.get("reasoning") or 0))
     return s
 

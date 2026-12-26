@@ -40,7 +40,7 @@
 ```bash
 a2a doctor                 # Herdr、vars、環境
 a2a roles                  # intern 要在清單上，且沒有 ✗、MISSING、DIRTY
-a2a list --active          # 必須沒有正在跑的 run：執行中修改角色包會被守衛 stash 掉
+a2a list --active          # 執行中的 run 用自己的快照，不受這次修改影響
 ```
 
 任何一項不過就先停下來告訴使用者，不要繞過。
@@ -101,7 +101,6 @@ runtime:
   fallbacks: []                  # 只在 a2a retry --fallback 時用
   allowed_agents: [claude, agy, cursor, opencode]
   permission_mode: auto
-  # profile: minimal             # 選填：用乾淨設定目錄啟動，避免個人全域 plugin／skill 干擾
 verify:
   - tools/check_<x>.py {work}    # 見 §7
 memory:
@@ -216,7 +215,7 @@ limits:
 assets:
   <名稱>:
     path: assets/<檔或資料夾>      # 角色包的 assets/（已被 .gitignore 排除、不進快照），或 {var} 指到原處
-    write: false                   # false = 唯讀、守衛監看；true = 允許透過規定的工具寫
+    write: false                   # false = 唯讀、a2a 比對指紋；true = 允許透過規定的工具寫
     desc: "內容與規定的存取方式（例如只透過 assets/bin/x.py 讀寫）"
 ```
 
@@ -286,7 +285,7 @@ a2a history <角色>
 - [ ] 有 result 門鈴，`result.md` 符合 BASE_AGENT §9
 - [ ] `verify.json` 是 `ok: true`
 - [ ] 產出只在 run 資料夾（或 BOOT 列出的位置）
-- [ ] 沒有 guard／violation 警報
+- [ ] 沒有 violation 警報（唯讀資產被改）
 - [ ] `retro.md` 提到的問題已處理，或列進回報
 - [ ] 每個功能都至少有一個 accepted 的 run
 

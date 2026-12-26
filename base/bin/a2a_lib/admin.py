@@ -421,12 +421,10 @@ def _doctor_clean_ws(role_name=None):
     print(json.dumps({"cleaned": cleaned}, ensure_ascii=False, indent=2))
 
 
-def _doctor_agent(agent_key, cwd_mode_override=None, profile_override=None):
+def _doctor_agent(agent_key, cwd_mode_override=None):
     adapter = get_adapter(agent_key)
     caps = adapter.capabilities()
     cwd_mode = cwd_mode_override or caps.get("cwd_mode", "ws")
-    profile = profile_override or (CFG.get("agents") or {}).get(agent_key, {}).get("profile") or "default"
-    extra_env = adapter.build_env(profile, CFG.get("vars") or {})
     ws_base = Path(CFG["workspace_fallback"]).resolve() / ("_doctor_run_temp" if cwd_mode == "run" else "_doctor_temp")
     stamp = f"{datetime.now():%Y%m%d-%H%M%S}_{secrets.token_hex(2)}"
     run_dir = ws_base / stamp
@@ -440,6 +438,7 @@ def _doctor_agent(agent_key, cwd_mode_override=None, profile_override=None):
     (snap_dir / "skills" / "doctor-ping" / "SKILL.md").write_text("---\nname: doctor-ping\ndescription: diag\n---\nOK\n", encoding="utf-8")
 
     cwd = run_dir if cwd_mode == "run" else ws_base
+    extra_env, not_isolated = adapter.isolate(cwd)
     dummy_mcp = {"doctor-dummy": {"command": "python", "args": ["-c", "import time; time.sleep(0.1)"]}} if caps["supports_mcp"] else {}
     ctx = adapter.prepare_workspace(cwd, snap_dir, dummy_mcp, {}, CFG.get("vars") or {}, "auto", model=None)
     sid = adapter.prepare_session(cwd)
@@ -482,7 +481,6 @@ def _doctor_agent(agent_key, cwd_mode_override=None, profile_override=None):
 
     att = {"n": 1, "agent": agent_key, "model": None, "session_id": sid, "cwd": cwd.as_posix()}
     if extra_env:
-        att["profile"] = profile
         att["env"] = extra_env
     session_file = adapter.collect_session({"ws": ws_base.as_posix()}, att, run_dir / "sessions")
     t_ok, t_res = herdr("notification", "show", f"A2A doctor ({agent_key})", "--body", f"startup={startup}", "--sound", "request")
@@ -493,7 +491,8 @@ def _doctor_agent(agent_key, cwd_mode_override=None, profile_override=None):
     out = {
         "agent": agent_key,
         "cwd_mode": cwd_mode,
-        "profile": profile,
+        "isolated": not not_isolated,
+        "isolation_problem": not_isolated,
         "env": extra_env,
         "cwd": cwd.as_posix(),
         "skills_synced": ctx.get("skills", []),
@@ -582,8 +581,8 @@ def _doctor_role(role, include_fallbacks=False, agent=None, model=None, timeout=
             if not ok_name:
                 r.update(ok=False, error=f"model 名稱不在 `{ad.cfg()['command_bin']}` 的模型清單裡", suggest=sugg)
             else:
-                profile = (CFG.get("agents") or {}).get(ag, {}).get("profile") or "default"
-                env = dict(os.environ, **ad.build_env(profile, CFG.get("vars") or {}))
+                extra_env, not_isolated = ad.isolate()
+                env = dict(os.environ, **extra_env)
                 cwd = tempfile.mkdtemp(prefix=f"{role}_{ag}_", dir=tmp_root)
                 argv = ad.probe_argv(m, f"Reply with exactly {PROBE_TOKEN} and nothing else.")
                 t0 = time.time()
@@ -592,7 +591,7 @@ def _doctor_role(role, include_fallbacks=False, agent=None, model=None, timeout=
                                        errors="replace", timeout=timeout, stdin=subprocess.DEVNULL)
                     out = ((p.stdout or "") + "\n" + (p.stderr or "")).strip()
                     ok = PROBE_TOKEN in (p.stdout or "")
-                    r.update(ok=ok, seconds=round(time.time() - t0, 1), profile=profile)
+                    r.update(ok=ok, seconds=round(time.time() - t0, 1), isolated=not not_isolated)
                     if not ok:
                         r["error"] = f"exit {p.returncode}: " + " | ".join(out.splitlines()[-4:])[:400]
                 except subprocess.TimeoutExpired:
@@ -633,7 +632,7 @@ def cmd_doctor(a):
         _doctor_role(a.role, getattr(a, "fallbacks", False), getattr(a, "agent", None), getattr(a, "model", None))
         return
     if getattr(a, "agent", None):
-        _doctor_agent(a.agent, getattr(a, "cwd_mode", None), getattr(a, "profile", None))
+        _doctor_agent(a.agent, getattr(a, "cwd_mode", None))
         return
 
     # Parameterless environment check
@@ -655,6 +654,11 @@ def cmd_doctor(a):
             warnings.append(
                 f"agents.{k}.command_bin 找不到可執行檔：{cb}（a2a 直接執行程式、不經過 shell，"
                 f"alias 無效；請改成 PATH 上的 wrapper script 或完整路徑。沒裝這個 CLI 可忽略）")
+            continue
+        not_isolated = get_adapter(k).isolate()[1]
+        agents_status[k]["isolated"] = not not_isolated
+        if not_isolated:
+            warnings.append(f"agents.{k} 沒有完全隔離：{not_isolated}")
 
     vars_status = {}
     for k, v in (CFG.get("vars") or {}).items():
@@ -706,6 +710,8 @@ def cmd_doctor(a):
         ad = get_adapter(def_agent) if def_agent in (CFG.get("agents") or {}) else None
         ad_markers = ad.inherit_markers() if ad else markers
         ad_mode = ad.capabilities().get("cwd_mode", "ws") if ad else "ws"
+        if (agents_status.get(def_agent) or {}).get("isolated"):
+            continue        # it does not read the folders above the run
 
         ws_hits = []
         for m in markers:

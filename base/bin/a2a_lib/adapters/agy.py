@@ -1,4 +1,5 @@
 """Antigravity CLI (agy) adapter."""
+import os
 import shutil
 from datetime import datetime
 from pathlib import Path
@@ -41,8 +42,17 @@ class AgyAdapter(AgentAdapter):
     def inherit_markers(self):
         return [".agents", "AGENTS.md"]
 
-    def build_env(self, profile, vars_cfg):
-        return {}
+    def isolate(self, cwd=None):
+        """agy has no switch for this; a separate HOME works, but needs its own login (kept by agy per HOME)."""
+        env = self.home_env()
+        if (self.agent_home() / ".gemini").is_dir() and self._models(env):
+            return env, None
+        return {}, (f"agy 還沒有隔離用的登入，worker 會讀到你個人的設定。只要做一次：用 HOME={self.agent_home().as_posix()} "
+                    "啟動 agy 並登入（見 base/MACHINE_SETUP.md）")
+
+    def _session_root(self, att):
+        home = ((att or {}).get("env") or {}).get("HOME")
+        return f"{home}/.gemini/antigravity-cli/conversations" if home else super()._session_root(att)
 
     def discover_session_id(self, att):
         """Herdr does not always report agy's conversation id (seen on 0.9.5). Find it on disk:
@@ -102,10 +112,13 @@ class AgyAdapter(AgentAdapter):
         return self._transcript_full(att)
 
     def list_models(self):
+        return self._models()
+
+    def _models(self, env=None):
         import subprocess
         try:
             p = subprocess.run([self.cfg()["command_bin"], "models"], capture_output=True, text=True,
-                               encoding="utf-8", errors="replace", timeout=60)
+                               encoding="utf-8", errors="replace", timeout=60, env={**os.environ, **(env or {})})
         except (OSError, subprocess.TimeoutExpired):
             return None
         out = []

@@ -1,5 +1,6 @@
 """Agent adapter interface and registry."""
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -97,8 +98,33 @@ class AgentAdapter:
     def inherit_markers(self):
         return []
 
-    def build_env(self, profile, vars_cfg):
-        return {}
+    # ---- isolation: a worker loads the role's settings, never the person's own rules, skills, hooks or MCP
+    def isolate(self, cwd=None):
+        """Prepare isolation. Returns (environment for the worker, problem text or None).
+        A problem never stops a run: it is reported and the run goes on without isolation."""
+        return {}, f"{self.key} 還沒有驗證過的隔離方法，worker 會讀到你個人的設定"
+
+    def agent_home(self):
+        return Path(str(CFG["agent_home"])).expanduser() / self.key
+
+    def home_env(self):
+        """Environment that moves the agent (not the a2a commands it runs) to its own clean HOME."""
+        home, real = self.agent_home(), Path.home()
+        env = {
+            "HOME": home.as_posix(),
+            "XDG_CONFIG_HOME": (home / ".config").as_posix(),
+            "XDG_DATA_HOME": (home / ".local/share").as_posix(),
+            "XDG_STATE_HOME": (home / ".local/state").as_posix(),
+            "XDG_CACHE_HOME": (home / ".cache").as_posix(),
+            "A2A_USER_HOME": real.as_posix(),
+        }
+        if os.name == "nt":
+            env["USERPROFILE"] = str(home)
+        elif os.environ.get("PATH"):
+            env["PATH"] = os.environ["PATH"]    # the shell no longer reads the real ~/.bashrc, which often sets it
+        if (real / ".gitconfig").exists():
+            env["GIT_CONFIG_GLOBAL"] = (real / ".gitconfig").as_posix()
+        return env
 
     def _substitutions(self, cwd, model, perm_mode, session_id="", mcp_arg=""):
         a = self.cfg()

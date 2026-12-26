@@ -345,14 +345,8 @@ def result_has_degraded(run):
 
 
 # ---------------------------------------------------------------- save-eval
-def save_eval(run, meta, active_paths):
+def save_eval(run, meta):
     """Copy task + accepted result into <role pkg>/evals/cases/<run name>/ (not committed)."""
-    others = [p for p in active_paths if Path(p) != Path(run) and (Path(p) / "meta.json").exists()
-              and load_meta(Path(p)).get("role") == meta["role"] and load_meta(Path(p)).get("status") != "closed"]
-    if others:
-        die(f"save-eval: other active runs of role '{meta['role']}' would see the role package change "
-            f"(guard stash). Close them first, then `a2a save-eval {meta['run_id']}`: "
-            f"{[load_meta(Path(p))['run_id'] for p in others]}", 2)
     dest = role_pkg(meta["role"]) / "evals" / "cases" / Path(run).name
     dest.mkdir(parents=True, exist_ok=True)
     for name in ("task.md", "result.md", "verify.json"):

@@ -19,6 +19,21 @@ BIN_DIR = Path(__file__).resolve().parent.parent
 ROOT = Path(os.environ.get("A2A_ROOT") or BIN_DIR.parent)
 
 
+def _leave_agent_home():
+    """Some agents run with their own HOME (see AgentAdapter.agent_home). The a2a commands they start
+    must see the person's home again: local config, workspaces, other agents' logins."""
+    real = os.environ.pop("A2A_USER_HOME", None)
+    if real:
+        os.environ["HOME"] = real
+        if os.name == "nt":
+            os.environ["USERPROFILE"] = real
+        for k in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "GIT_CONFIG_GLOBAL"):
+            os.environ.pop(k, None)
+
+
+_leave_agent_home()
+
+
 def default_local_dir(*parts):
     """Where machine-local folders go when the local config does not say: ~/a2a/... on every platform."""
     return (Path.home() / "a2a").joinpath(*parts).as_posix()
@@ -30,6 +45,7 @@ def _platform_defaults():
     claude_dir = Path(os.environ.get("CLAUDE_CONFIG_DIR") or home / ".claude")
     return {
         "workspace_fallback": default_local_dir("scratch"),
+        "agent_home": default_local_dir("agent_home"),      # clean HOME folders for isolated agents
         "vars": {"python": Path(sys.executable).as_posix(), "uv": "uv"},
         "agents": {
             "claude": {"session_root": (claude_dir / "projects").as_posix()},

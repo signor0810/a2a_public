@@ -1,17 +1,22 @@
-"""OpenCode CLI adapter."""
+"""OpenCode CLI adapter (v2)."""
+import json
+import os
+import re
 import subprocess
 from pathlib import Path
 
 from a2a_lib.adapters import AgentAdapter
-from a2a_lib.store import default_local_dir
-from a2a_lib.store import fill, merge_json, session_vars
+from a2a_lib.store import atomic_write_text, fill, merge_json, session_vars
+
+# Taken over from the person's own config: which models exist and how to reach them. Nothing else.
+PROVIDER_KEYS = ("providers", "provider", "model", "small_model", "enabled_providers", "disabled_providers")
 
 
 class OpenCodeAdapter(AgentAdapter):
     key = "opencode"
     DEFAULTS = {
         "command_bin": "opencode",
-        "command": "{command_bin} -s {session_id} {perm_arg}",
+        "command": "{command_bin} --standalone -s {session_id} {perm_arg}",
         "default_model": "opencode/big-pickle",
         "perm_arg": {"ask": "", "auto": "--auto"},
         "skills_dirs": [".opencode/skills"],
@@ -19,10 +24,11 @@ class OpenCodeAdapter(AgentAdapter):
         "session": {
             "id_from": "generate",
             "id_format": "ses_a2a{stamp}",
-            "export": "{command_bin} session export {session_id}",
+            "export": "{command_bin} session export --standalone {session_id}",
         },
         "session_files": {
-            "opencode.json": '{"$schema": "https://opencode.ai/config.json", "model": "{model}", "permissions": []}'
+            "opencode.json": '{"$schema": "https://opencode.ai/config.json", "model": "{model}", '
+                             '"skills": ["{ws}/.opencode/skills"], "permissions": []}'
         },
         "pkg_deny": {"file": "opencode.json", "key": "permissions",
                      "write_items": ['{"action": "edit", "resource": "{pat}", "effect": "deny"}']},
@@ -34,7 +40,7 @@ class OpenCodeAdapter(AgentAdapter):
     }
 
     def probe_argv(self, model, prompt):
-        argv = [self.cfg()["command_bin"], "run"]
+        argv = [self.cfg()["command_bin"], "run", "--standalone"]
         model = model or self.cfg().get("default_model")
         if model:
             argv += ["-m", model]
@@ -52,11 +58,33 @@ class OpenCodeAdapter(AgentAdapter):
     def inherit_markers(self):
         return [".opencode", ".claude", ".agents", "opencode.json", "AGENTS.md"]
 
-    def build_env(self, profile, vars_cfg):
-        if profile == "minimal":
-            p = (vars_cfg or {}).get("minimal_opencode_dir") or default_local_dir("a2a_profiles", "minimal", "opencode")
-            return {"OPENCODE_CONFIG_DIR": Path(str(p)).as_posix()}
-        return {}
+    def isolate(self, cwd=None):
+        """Own HOME, plus --standalone in every command: the shared background service has its own environment.
+
+        Project discovery is off because it climbs to the filesystem root: a workspace below the person's home
+        would load ~/.claude/skills and ~/.agents/skills again. The run's own config is named explicitly."""
+        src_dir = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "opencode"
+        conf, problem = {"$schema": "https://opencode.ai/config.json"}, None
+        for name in ("opencode.json", "opencode.jsonc"):
+            f = src_dir / name
+            if not f.is_file():
+                continue
+            text = re.sub(r"^\s*//.*$", "", f.read_text(encoding="utf-8"), flags=re.M)
+            text = text.replace("{file:~/", f"{{file:{Path.home().as_posix()}/").replace("{file:./", f"{{file:{src_dir.as_posix()}/")
+            try:
+                conf.update({k: v for k, v in json.loads(text).items() if k in PROVIDER_KEYS})
+            except ValueError as e:
+                problem = f"讀不懂 {f.as_posix()}（{e}），worker 用不到裡面設定的模型"
+        conf.update({"share": "disabled", "update": "disable"})
+        out = self.agent_home() / ".config" / "opencode" / "opencode.json"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        atomic_write_text(out, json.dumps(conf, ensure_ascii=False, indent=2) + "\n")
+        if os.name != "nt":
+            out.chmod(0o600)     # a provider entry may hold a key
+        env = {**self.home_env(), "OPENCODE_CONFIG_PROJECT_DISABLE": "1"}
+        if cwd:
+            env["OPENCODE_CONFIG"] = (Path(cwd) / "opencode.json").as_posix()
+        return env, problem
 
     def _format_mcp_servers(self, servers):
         conv = {}
@@ -98,6 +126,7 @@ class OpenCodeAdapter(AgentAdapter):
                     capture_output=True,
                     text=True,
                     encoding="utf-8",
+                    env={**os.environ, **(att.get("env") or {})},
                 )
                 if p.returncode != 0 or not p.stdout.strip():
                     return f"export failed: {(p.stderr or '')[:200]}"
