@@ -236,13 +236,22 @@ def _engine_ok(spec, have=ENGINE_VERSION):
     return True
 
 
+PLATFORM = {"win32": "windows", "darwin": "macos"}.get(sys.platform, "linux")
+
+
 def requires_problem(rc):
-    """role.yaml `requires: {protocol: 3, engine: ">=5.0 <6"}` (both optional) -> error text or None."""
+    """role.yaml `requires: {protocol: 3, engine: ">=5.0 <6"}` and `platforms: [windows]` (all optional)
+    -> error text or None."""
     req = (rc or {}).get("requires") or {}
     if "protocol" in req:
         allowed = req["protocol"] if isinstance(req["protocol"], list) else [req["protocol"]]
         if PROTOCOL_VERSION not in [int(x) for x in allowed]:
             return f"needs protocol {allowed}, engine speaks protocol {PROTOCOL_VERSION}"
+    plats = (rc or {}).get("platforms")
+    if plats:
+        plats = [plats] if isinstance(plats, str) else list(plats)
+        if PLATFORM not in plats:
+            return f"only runs on {plats}, this machine is {PLATFORM}"
     if "engine" in req and not _engine_ok(req["engine"]):
         return f"needs engine {req['engine']!r}, this engine is {ENGINE_VERSION}"
     return None
@@ -251,7 +260,7 @@ def requires_problem(rc):
 def check_requires(role, rc):
     p = requires_problem(rc)
     if p:
-        die(f"role '{role}' {p} (role.yaml requires:)", 2)
+        die(f"role '{role}' {p} (role.yaml requires: / platforms:)", 2)
 
 
 # ---------------------------------------------------------------- verify

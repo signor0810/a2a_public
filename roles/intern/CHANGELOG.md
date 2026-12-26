@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## v8 (2026-12-26)
+- `role.yaml`：拿掉寫死的 `workspace`，改用每台電腦本機設定的 `workspace_fallback`；註解同步。
+
 ## v7 (2026-12-15)
 - 移除 `a2a as intern`／`a2a as --end` 的說明（引擎 2026-12-13 已移除 `as`）：intern 一律由 `a2a call intern` 啟動；`ROLE.md` 的「兩種啟動模式」改成「怎麼被啟動」。
 - `role.yaml`：`purpose` 與資產註解同步（資產不存在時 `a2a call` 在派工前就拒絕，exit 2）。

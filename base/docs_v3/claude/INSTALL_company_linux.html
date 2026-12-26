@@ -148,7 +148,7 @@ chmod +x base/bin/a2a</code></pre>
 <li>Cursor：啟動前執行 <code>create-chat</code> 取得 session id；沒有它，run 收不到 session</li>
 <li>OpenCode：結案時執行 <code>session export</code> 收對話紀錄</li>
 </ul>
-<p>所以每個 alias 都要包成一個放在 PATH 上的小腳本，<code>a2a.config.yaml</code> 指向腳本。先看 alias 展開成什麼：</p>
+<p>所以每個 alias 都要包成一個放在 PATH 上的小腳本，本機設定檔（§4.1）指向腳本。先看 alias 展開成什麼：</p>
 <pre><code>alias cursor_agent        # tcsh 直接顯示內容；bash 用 type cursor_agent
 alias autopilot_agent</code></pre>
 <p>把展開的內容寫進腳本（下面的 <code>…</code> 換成你看到的內容；alias 若有 <code>setenv</code>／<code>source</code>，一起搬進來，改成 sh 寫法）：</p>
@@ -166,15 +166,11 @@ chmod +x ~/a2a/bin_wrappers/*</code></pre>
 <p>確認：<code>sh -c '~/a2a/bin_wrappers/cursor-agent-a2a --help'</code>、<code>sh -c '~/a2a/bin_wrappers/autopilot-a2a --help'</code> 都要有輸出（用 <code>sh -c</code> 才是 a2a 看到的環境）。</p>
 
 <h2 id="i4">4. 兩個設定檔</h2>
-<h3>4.1 <code>~/a2a/base/a2a.config.yaml</code></h3>
-<p>repo 裡的這個檔是維護者 Windows 機器的路徑，<b>整份換成下面的內容</b>，<code>&lt;you&gt;</code> 換成你的帳號；路徑一律寫絕對路徑，不要用 <code>~</code>。</p>
+<h3>4.1 <code>~/.config/a2a/config.yaml</code>（本機設定檔）</h3>
+<p>這台電腦的路徑都寫在這個檔，不進 git；repo 裡的 <code>a2a.config.yaml</code> 不用改。<code>&lt;you&gt;</code> 換成你的帳號。參數說明見 <code>base/MACHINE_SETUP.md</code>。</p>
 <pre><code>workspace_fallback: /home/&lt;you&gt;/a2a/scratch   # 每個角色的工作區：&lt;這裡&gt;/&lt;role&gt;_temp
-max_depth: 3
-default_direction: right
 launch_timeout_s: 120                 # 公司機器啟動較慢時再加大
-guard_mode: stash_self
 master_tool: a2a                      # 最上層用 a2a 這個指令名稱（§2 已放上 PATH）
-watch: {interval_s: 20, idle_alert_min: 15}
 trust_dialog:
   detect: ["trust this folder", "Do you trust the contents"]     # 公司版 CLI 的信任對話框文字不同時加在這裡
   accept: ["Yes, I trust this folder", "Yes, proceed", "Yes, I trust"]
@@ -195,7 +191,7 @@ agents:
     command_bin: claude
     cwd_mode: run
     profile: minimal                  # session 自動從 minimal_claude_dir/projects 收</code></pre>
-<p class="small">沒用到的 agent（例如 agy）不要寫進 <code>agents</code>。</p>
+<p class="small">只要寫和預設不同的值；沒用到的 agent 不用寫，<code>a2a doctor</code> 找不到它的執行檔時只會提醒。</p>
 
 <h3>4.2 <code>~/a2a/base/registry.yaml</code></h3>
 <pre><code>roles_root: ../roles
@@ -251,7 +247,7 @@ overrides:
 <tr><td><code>autopilot-a2a session export &lt;id&gt;</code></td><td>結案時收對話紀錄</td><td>輸出 JSON</td></tr>
 <tr><td>run 資料夾裡的 <code>opencode.json</code></td><td>a2a 寫入 model、MCP、「禁止改角色包」的權限</td><td>客製版要讀工作目錄的 <code>opencode.json</code></td></tr>
 </table>
-<p>參數名稱不同時，不用改程式，在 <code>a2a.config.yaml</code> 覆寫啟動格式即可，例如：</p>
+<p>參數名稱不同時，不用改程式，在本機設定檔覆寫啟動格式即可，例如：</p>
 <pre><code>  opencode:
     command_bin: /home/&lt;you&gt;/a2a/bin_wrappers/autopilot-a2a
     command: "{command_bin} --session {session_id} {perm_arg}"
@@ -261,7 +257,7 @@ overrides:
 <p>Claude worker 預設用 <b>minimal profile</b>：用一個乾淨的設定目錄啟動，不載入你個人的 plugin、skill、CLAUDE.md。這個目錄要先登入一次：</p>
 <pre><code>mkdir -p ~/a2a/profiles/minimal/claude
 env CLAUDE_CONFIG_DIR=$HOME/a2a/profiles/minimal/claude claude      # 在裡面 /login，完成後離開</code></pre>
-<div class="callout warn"><b>公司的 Claude 連線設定要搬過去。</b>如果公司是用 <code>~/.claude/settings.json</code> 的 <code>env</code>、<code>apiKeyHelper</code> 之類設定連到公司的閘道，minimal profile 讀不到它們，worker 會無法連線。把那幾個鍵複製到 <code>~/a2a/profiles/minimal/claude/settings.json</code>，或在 <code>a2a.config.yaml</code> 改 <code>profile: default</code>（會載入你的個人設定）。這個目錄有登入憑證，不要分享、不要放進 git。</div>
+<div class="callout warn"><b>公司的 Claude 連線設定要搬過去。</b>如果公司是用 <code>~/.claude/settings.json</code> 的 <code>env</code>、<code>apiKeyHelper</code> 之類設定連到公司的閘道，minimal profile 讀不到它們，worker 會無法連線。把那幾個鍵複製到 <code>~/a2a/profiles/minimal/claude/settings.json</code>，或在本機設定檔改 <code>profile: default</code>（會載入你的個人設定）。這個目錄有登入憑證，不要分享、不要放進 git。</div>
 <p>Claude 當最上層：<code>a2a team init</code> 會寫 <code>.claude/commands/a2a.md</code>；在專案的 <code>CLAUDE.md</code> 加一行 <code>@A2A.md</code>。</p>
 
 <h2 id="i7">7. Hermes（pliny model）：還不能用（已凍結）</h2>
@@ -295,7 +291,7 @@ cursor_agent
 <table>
 <tr><th>症狀</th><th>原因</th><th>修正</th></tr>
 <tr><td><code>a2a: Command not found</code></td><td>PATH 沒設或沒重開 shell</td><td>§2；tcsh 改完 <code>.cshrc</code> 後 <code>rehash</code></td></tr>
-<tr><td>doctor 警告 <code>agents.cursor.command_bin 找不到可執行檔</code>（或 opencode）</td><td><code>a2a.config.yaml</code> 寫了 alias 名稱</td><td>改指向 §3 的腳本</td></tr>
+<tr><td>doctor 警告 <code>agents.cursor.command_bin 找不到可執行檔</code>（或 opencode）</td><td>本機設定檔寫了 alias 名稱</td><td>改指向 §3 的腳本</td></tr>
 <tr><td>worker pane 開了，一直沒開始工作，最後 <code>launch_failed</code></td><td>Herdr 認不出 agent，或卡在信任對話框</td><td>§5.1；看 pane 畫面，必要時把對話框文字加進 <code>trust_dialog</code></td></tr>
 <tr><td><code>inherited config in …</code></td><td>工作區根目錄有 agent 設定檔</td><td><code>a2a doctor --clean-ws &lt;role&gt;</code></td></tr>
 <tr><td>模型名稱錯誤被拒（<code>preflight:</code>）</td><td>和 CLI 的模型清單不是一字不差</td><td>用錯誤訊息列出的名稱</td></tr>

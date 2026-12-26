@@ -13,7 +13,7 @@ from datetime import datetime
 from pathlib import Path
 
 from a2a_lib.store import (
-    ASSETS_DIR, CFG, ROOT, default_local_dir, die, git, in_work_tree, register_role, registry, role_cfg, role_pkg, roles_root,
+    ASSETS_DIR, ROOT, die, git, in_work_tree, register_role, registry, role_cfg, role_pkg, roles_root,
 )
 
 NAME_RE = r"[a-z][a-z0-9_-]{0,30}"
@@ -101,13 +101,12 @@ def seed_role(dest, name, src, origin, skeleton=False):
     if dest.exists():
         die(f"{dest.as_posix()} already exists")
     shutil.copytree(src, dest, ignore=_ignore(src))
-    ws = f"{CFG.get('workspace_fallback') or default_local_dir('scratch')}/{name}_temp"
     ry = dest / "role.yaml"
     t = ry.read_text(encoding="utf-8")
     t = _set_yaml_key(t, "name", f"name: {name}\n")
     t = _set_yaml_key(t, "version", "version: 1\n")
     t = _set_yaml_key(t, "purpose", f"purpose: >\n  TODO（review 時改寫）：一兩句話寫 {name} 負責什麼、不負責什麼。\n")
-    t = _set_yaml_key(t, "workspace", f"workspace: {ws}\n")
+    t = re.sub(r"^workspace:.*\n?", "", t, flags=re.M)   # a machine path: comes from the local config instead
     ry.write_text(t, encoding="utf-8")
     if skeleton:
         t = _set_yaml_key(ry.read_text(encoding="utf-8"), "can_call",

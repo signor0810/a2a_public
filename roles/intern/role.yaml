@@ -1,5 +1,5 @@
 name: intern
-version: 7
+version: 8
 purpose: >
   基礎通用角色（Intern），亦作為建立任何專業角色的標準起點範本。
   由 `a2a call intern` 啟動執行通用任務（最上層 pane 或其他角色都可以叫），並在專案隊伍內協調其他角色；專業化時複製本包並按需填入 skills、mcp 與 assets。
@@ -15,14 +15,13 @@ purpose: >
 # ------------------------------------------------------------------
 # 2. 工作區
 # ------------------------------------------------------------------
-# 獨立的暫存工作區（未設時改用 a2a.config.yaml 的 workspace_fallback/<role>_temp）
-workspace: D:/scratch/intern_temp
+# 不要在這裡寫路徑：每台電腦不同。預設是本機設定的 workspace_fallback/<role>_temp（見引擎的 MACHINE_SETUP.md）
 
 # ------------------------------------------------------------------
 # 3. MCP 設定（預設指向空的 mcp.json；需啟用時改寫 mcp.json 即可，範本見 mcp.json.example）
 # ------------------------------------------------------------------
 mcp:
-  config: mcp.json                # 標準 {"mcpServers": {...}}；{uv} {python} {mcp_root} 由 a2a.config.yaml vars 填入
+  config: mcp.json                # 標準 {"mcpServers": {...}}；{uv} {python} {mcp_root} 由本機設定檔的 vars 填入
 
 # ------------------------------------------------------------------
 # 4. 角色資產（大型資料庫 / 獨立工具 / 模型檔，放本包 assets/，不進 git、不進快照）
@@ -32,7 +31,7 @@ mcp:
 assets: {}
 # assets:
 #   my_db:
-#     path: assets/data.sqlite    # 相對本角色包根目錄，或使用 {var_name} 引用 a2a.config.yaml vars
+#     path: assets/data.sqlite    # 相對本角色包根目錄，或使用 {var_name} 引用本機設定檔的 vars
 #     write: false                # false = 執行中唯讀（asset_check 監控異動）；true = 允許透過工具寫入
 #     desc: "說明資料庫內容與規定存取方式（例如：只透過 assets/bin/db_tool.py 讀寫）"
 #   my_tool:
@@ -43,8 +42,8 @@ assets: {}
 # ------------------------------------------------------------------
 # 5. 角色參數（v3.1：角色自帶預設值；啟動時連同來源列進 BOOT.md）
 # ------------------------------------------------------------------
-# 優先順序：a2a call --var NAME=VALUE > a2a.config.yaml 的 role_vars.<role> > 這裡的預設值
-# 範例：vars: {output_dir: D:/a2a_share/intern, style: brief}
+# 優先順序：a2a call --var NAME=VALUE > 本機設定檔的 role_vars.<role> > 這裡的預設值
+# 範例：vars: {output_dir: null, style: brief}（路徑寫 null，值放本機設定檔）
 vars: {}
 
 # ------------------------------------------------------------------

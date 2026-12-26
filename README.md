@@ -21,7 +21,7 @@ pip install pyyaml
 python base/bin/a2a.py roles        # intern 一行，沒有 MISSING / DIRTY
 ```
 
-`base/registry.yaml` 用相對路徑（`../roles/intern`），換機器不用改；`base/a2a.config.yaml` 是機器設定，照 Linux 安裝說明改。
+`base/registry.yaml` 用相對路徑（`../roles/intern`），換機器不用改；每台電腦不同的路徑寫在 `~/.config/a2a/config.yaml`，不進 git，見 `base/MACHINE_SETUP.md`。
 
 ## 新角色
 

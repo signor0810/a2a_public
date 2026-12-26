@@ -6,7 +6,7 @@ Reads one role workspace (<ws>/_index.jsonl + run dirs) and writes:
   <out>/excerpts.jsonl   candidate evidence lines, each with run, file, line, tier, kind, text
 
 Usage:
-  python collect_signals.py --ws D:/scratch/reporter_temp [--since 20261205] [--until 20261210] --out work/s0
+  python collect_signals.py --ws <workspace>/reporter_temp [--since 20261205] [--until 20261210] --out work/s0
 """
 import argparse
 import json

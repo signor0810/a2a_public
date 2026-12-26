@@ -17,7 +17,90 @@ import yaml
 
 BIN_DIR = Path(__file__).resolve().parent.parent
 ROOT = Path(os.environ.get("A2A_ROOT") or BIN_DIR.parent)
-CFG = yaml.safe_load((ROOT / "a2a.config.yaml").read_text(encoding="utf-8"))
+
+
+def default_local_dir(*parts):
+    """Where machine-local folders go when the local config does not say: ~/a2a/... on every platform."""
+    return (Path.home() / "a2a").joinpath(*parts).as_posix()
+
+
+def _platform_defaults():
+    """Lowest layer of the config: values that differ per machine but can be derived on it."""
+    home = Path.home()
+    claude_dir = Path(os.environ.get("CLAUDE_CONFIG_DIR") or home / ".claude")
+    return {
+        "workspace_fallback": default_local_dir("scratch"),
+        "vars": {"python": Path(sys.executable).as_posix(), "uv": "uv"},
+        "agents": {
+            "claude": {"session_root": (claude_dir / "projects").as_posix()},
+            "agy": {"session_root": (home / ".gemini/antigravity-cli/conversations").as_posix()},
+            "cursor": {"session_root": (home / ".cursor/chats").as_posix()},
+        },
+    }
+
+
+def merge_config(base, over):
+    """Mappings merge key by key; lists and single values are replaced as a whole. An empty key changes nothing."""
+    out = dict(base)
+    for k, v in (over or {}).items():
+        if isinstance(out.get(k), dict) and (v is None or isinstance(v, dict)):
+            out[k] = merge_config(out[k], v)
+        else:
+            out[k] = v
+    return out
+
+
+def _expand_home(v):
+    if isinstance(v, dict):
+        return {k: _expand_home(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_expand_home(x) for x in v]
+    return Path(v).expanduser().as_posix() if isinstance(v, str) and v.startswith("~/") else v
+
+
+def _leaf_keys(d, prefix=""):
+    out = []
+    for k, v in d.items():
+        out += _leaf_keys(v, f"{prefix}{k}.") if isinstance(v, dict) and v else [f"{prefix}{k}"]
+    return out
+
+
+def _local_config_path():
+    """The machine's own config, outside the repo so every checkout and worktree finds the same one."""
+    env = os.environ.get("A2A_LOCAL_CONFIG")
+    if env:
+        p = Path(env).expanduser().resolve()
+        if not p.is_file():
+            die(f"A2A_LOCAL_CONFIG points to a missing file: {p.as_posix()} (fix it, or unset it to use ~/.config/a2a/config.yaml)")
+        return p
+    p = Path.home() / ".config" / "a2a" / "config.yaml"
+    return p if p.is_file() else None
+
+
+def _read_local_config(path):
+    if path is None:
+        return {}
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except (yaml.YAMLError, OSError, UnicodeDecodeError) as e:
+        die(f"cannot read local config {path.as_posix()}: {e}")
+    if not isinstance(data, dict):
+        die(f"local config {path.as_posix()} must be a mapping of settings")
+    return _expand_home(data)
+
+
+def die(msg, code=2):
+    print(f"a2a: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+LOCAL_CONFIG = _local_config_path()
+_local_cfg = _read_local_config(LOCAL_CONFIG)
+LOCAL_KEYS = _leaf_keys(_local_cfg)      # what this machine sets itself (shown by `a2a doctor`)
+CFG = merge_config(
+    merge_config(_platform_defaults(), yaml.safe_load((ROOT / "a2a.config.yaml").read_text(encoding="utf-8"))),
+    _local_cfg,
+)
 REGISTRY = ROOT / "registry.yaml"
 ENGINE_SKILLS = ROOT / "skills"          # engine-provided skills (C: the a2a caller manual)
 STATE = ROOT / "state"
@@ -29,10 +112,10 @@ PY = Path(str((CFG.get("vars") or {}).get("python") or sys.executable)).as_posix
 TOOL = f"{PY} {CLI}"
 
 
-def default_local_dir(*parts):
-    """Fallback for unset path keys: D:/... on the Windows dev box (old behaviour), ~/a2a/... elsewhere."""
-    base = Path("D:/") if os.name == "nt" else Path.home() / "a2a"
-    return (base.joinpath(*parts)).as_posix()
+def is_foreign_path(val):
+    """True for a Windows drive path (D:/...) on another system, where it would be read as a relative path."""
+    return os.name != "nt" and isinstance(val, str) and re.match(r"[A-Za-z]:[/\\]", val.strip()) is not None
+
 
 REPLY_STATUS = {
     "result": "done",
@@ -61,11 +144,6 @@ def set_log_run(run):
 
 def now():
     return datetime.now().astimezone().isoformat(timespec="seconds")
-
-
-def die(msg, code=2):
-    print(f"a2a: {msg}", file=sys.stderr)
-    sys.exit(code)
 
 
 def fill(template, sub):
@@ -451,8 +529,11 @@ def role_model(rt, agent_key, explicit=None):
 
 
 def role_ws(role, override=None):
-    ws = override or role_cfg(role).get("workspace") or f"{CFG['workspace_fallback']}/{role}_temp"
-    return Path(ws).resolve()
+    ws = str(override or role_cfg(role).get("workspace") or f"{CFG['workspace_fallback']}/{role}_temp")
+    if is_foreign_path(ws):
+        die(f"workspace of role '{role}' is a Windows path on this machine: {ws} "
+            "(set workspace_fallback in the local config, see base/MACHINE_SETUP.md)")
+    return Path(ws).expanduser().resolve()
 
 
 def role_mcp(snap):

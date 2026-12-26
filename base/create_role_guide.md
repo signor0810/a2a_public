@@ -90,7 +90,8 @@ purpose: >
   <做什麼>。<不做什麼>。
 can_call: []                     # 見下表
 # callable_by: [<角色>]          # 多半省略
-workspace: <路徑>                # new-role 已填；必須在角色包外面
+# 不寫 workspace：每台電腦用自己的 workspace_fallback（MACHINE_SETUP.md）
+# platforms: [windows]           # 選填：只能在某種系統跑時才寫（windows、linux、macos）
 requires: {protocol: 3, engine: ">=5.0 <6"}   # 選填，建議寫：引擎不合時直接拒絕，不會跑一半壞掉
 vars: {}                         # {名稱: 預設值}；不知道就寫 null
 assets: {}                       # 見 §8；沒有就保留 {}
@@ -198,7 +199,7 @@ limits:
 
 ## 8. MCP、vars、資產
 
-**MCP**：`<pkg>/mcp.json` 用標準格式，機器值用 `{變數}`，值在 `a2a.config.yaml` 頂層 `vars`：
+**MCP**：`<pkg>/mcp.json` 用標準格式，機器值用 `{變數}`，值在每台電腦的本機設定檔 `vars`（`MACHINE_SETUP.md`）：
 
 ```json
 {"mcpServers": {"<名稱>": {"type": "stdio", "command": "{python}", "args": ["{mcp_root}/<server>/server.py"]}}}
@@ -207,7 +208,7 @@ limits:
 - 不放金鑰。引擎會轉成各家 agent 的格式；Claude 用 `--strict-mcp-config`，只看得到這份。
 - 某家 agent 實測載不到 MCP 時，就把它從 `allowed_agents` 拿掉，並寫進 CHANGELOG。
 
-**vars**：所有機器相依的路徑都寫成 `vars: {名稱: 預設值}`，不知道就寫 `null`。到公司機器時在 `a2a.config.yaml` 的 `role_vars.<角色>` 覆寫，角色包不用改。
+**vars**：所有機器相依的路徑都寫成 `vars: {名稱: 預設值}`，不知道就寫 `null`。每台電腦在自己的本機設定檔 `role_vars.<角色>` 填值，角色包不用改。
 
 **資產**：大型資料、大型工具、整個既有應用程式不放進角色包（每個 run 都會整份複製角色包）。
 

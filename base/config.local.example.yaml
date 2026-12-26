@@ -1,0 +1,27 @@
+# 本機設定範本。複製到這台電腦的 ~/.config/a2a/config.yaml（不進 git），留下需要的那一段再改值。
+# Windows 的位置是 C:/Users/<you>/.config/a2a/config.yaml。
+# 只寫和預設不同的值；沒寫的用引擎預設。每個參數的說明見 MACHINE_SETUP.md。
+
+# ── Linux ──────────────────────────────────────────────
+workspace_fallback: ~/a2a/scratch
+vars:
+  mcp_root: ~/mcp_servers
+agents:
+  opencode:
+    default_model: "<provider>/<model>"
+
+# ── Windows（用這段時，刪掉上面那段並拿掉每行開頭的「# 」）──
+# workspace_fallback: D:/a2a/scratch
+# vars:
+#   python: C:/Python313/python.exe
+#   uv: C:/Python313/Scripts/uv.exe
+#   mcp_root: D:/mcp_servers
+# agents:
+#   claude:
+#     session_root: D:/claude_data/projects
+#   opencode:
+#     command_bin: D:/tools/opencode/opencode.cmd
+#     default_model: "<provider>/<model>"
+# role_vars:
+#   my_windows_role:
+#     tool_path: D:/tools/my_tool

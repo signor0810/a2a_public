@@ -1,0 +1,78 @@
+# 每台電腦的設定
+
+同一份 repo 可以在任何電腦上用。**repo 裡只有參數名和共用的值；路徑這種每台不同的值，寫在那台電腦自己的本機設定檔，不進 git。**
+
+## 1. 本機設定檔放哪裡
+
+| 系統 | 位置 |
+|---|---|
+| Linux／macOS | `~/.config/a2a/config.yaml` |
+| Windows | `C:\Users\<you>\.config\a2a\config.yaml` |
+
+- 沒有這個檔也能跑，全部用預設值。
+- 要放別的地方，設環境變數 `A2A_LOCAL_CONFIG` 指到檔案。指到不存在的檔案會直接報錯。
+- 從 `config.local.example.yaml` 複製一份開始改。
+
+## 2. 可以設哪些參數
+
+| 參數 | 用途 | 沒設時的預設 |
+|---|---|---|
+| `workspace_fallback` | 所有 run 放這裡，每個角色一個 `<role>_temp` | `~/a2a/scratch` |
+| `vars.python` | worker 執行 a2a 和角色工具用的 Python（要有 PyYAML） | 目前執行 a2a 的 Python |
+| `vars.uv` | `mcp.json` 裡的 `{uv}` | PATH 上的 `uv` |
+| `vars.mcp_root` | `mcp.json` 裡的 `{mcp_root}` | 無，用到才要設 |
+| `agents.<agent>.command_bin` | CLI 的執行檔 | PATH 上的名字 |
+| `agents.<agent>.session_root` | CLI 存對話紀錄的位置 | 該 CLI 在家目錄下的預設位置 |
+| `agents.opencode.default_model` | OpenCode 的預設模型 | adapter 的預設 |
+| `role_vars.<role>.<name>` | 某個角色在這台電腦的路徑 | 角色 `role.yaml` 的 `vars` |
+
+`base/a2a.config.yaml` 裡的任何參數也都能用同樣的寫法蓋過。
+
+寫法：
+
+- 路徑一律用 `/`，Windows 也是（`D:/a2a/scratch`）。`~/` 開頭會換成家目錄。
+- 只寫要改的參數。同一組裡沒寫到的會保留；清單則是整個取代。
+- `workspace_fallback` 不要放在有 `CLAUDE.md`、`AGENTS.md`、`.claude/` 等設定的資料夾底下，worker 會讀到那些設定。
+
+## 3. 檢查
+
+```bash
+a2a doctor
+```
+
+看 `local_config`：`file` 是讀到哪個檔，`sets` 是這台自己設了哪些參數。在 Linux 或 macOS 上出現 `D:/` 這類路徑會列在 `problems`。
+
+## 4. 角色需要路徑時
+
+角色包裡只宣告**參數名**，值寫 `null`：
+
+```yaml
+# roles/<role>/role.yaml
+vars:
+  tool_path: null      # 說明這是什麼
+```
+
+每台電腦在自己的本機設定檔填值：
+
+```yaml
+role_vars:
+  <role>:
+    tool_path: D:/tools/my_tool
+```
+
+只這一次要換值：`a2a call <role> --var tool_path=...`。`role.yaml` 不要寫 `workspace`，會自動用 `workspace_fallback`。
+
+## 5. 只能在某種系統跑的角色
+
+```yaml
+# roles/<role>/role.yaml
+platforms: [windows]      # 可用的值：windows、linux、macos；不寫就是都可以
+```
+
+在其他系統派工會直接拒絕並說明原因，`a2a doctor` 則列成提醒，不算錯誤。
+
+## 6. 新增一台電腦
+
+1. clone repo，安裝 Python、PyYAML、Herdr 和要用的 agent CLI。
+2. 複製 `base/config.local.example.yaml` 到本機設定檔的位置，填這台的值。
+3. 跑 `a2a doctor`，把 `problems` 修完。

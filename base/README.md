@@ -11,9 +11,10 @@
 | `ROLE_REVIEW.md` | 角色 review session 照著做的 prompt |
 | `create_role_guide.md` | 從角色草稿建立第一版角色包時照著做的 prompt（只管 A2A 相容） |
 | `skills/a2a/` | 引擎提供的派工手冊（只給 `can_call` 不是 `[]` 的角色） |
-| `a2a.config.yaml` | 機器設定：`vars`、`role_vars`、預算、`guard_mode`、`agents.<key>.*` |
+| `a2a.config.yaml` | 每台電腦共用的設定：預算、`guard_mode`、`agents.<key>.*` |
+| `MACHINE_SETUP.md`、`config.local.example.yaml` | 每台電腦自己的路徑怎麼設（`~/.config/a2a/config.yaml`，不進 git） |
 | `registry.yaml` | 角色登記表：角色名稱 → 角色包路徑 |
-| `D:/Project/a2a/roles/<role>/`（`roles_root`） | 角色包：`role.yaml`、`ROLE.md`、`skills/`、`tools/`、`LESSONS.md`、`memory/`、`evals/`、`CHANGELOG.md`、`assets/`（gitignored） |
+| `../roles/<role>/`（`roles_root`） | 角色包：`role.yaml`、`ROLE.md`、`skills/`、`tools/`、`LESSONS.md`、`memory/`、`evals/`、`CHANGELOG.md`、`assets/`（gitignored） |
 | `bin/a2a.py` ＋ `bin/a2a_lib/` | 引擎 CLI（`store`／`herdr`／`admin`／`protocol`／`budget`／`evolve` ＋ 4 家 adapters） |
 | `state/`、`logs/` | `runs.jsonl`、`active_runs.json`、`ring/` 與 `herdr-*.log`（皆 gitignored） |
 

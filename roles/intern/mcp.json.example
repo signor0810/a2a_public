@@ -1,5 +1,5 @@
 {
-  "_comment": "MCP 設定範本：複製需要的 server 條目到 mcp.json 的 mcpServers 即可。{uv} / {python} / {mcp_root} 等佔位字會由 a2a.config.yaml 的 vars 自動填入。",
+  "_comment": "MCP 設定範本：複製需要的 server 條目到 mcp.json 的 mcpServers 即可。{uv} / {python} / {mcp_root} 等佔位字會由本機設定檔的 vars 自動填入。",
   "mcpServers": {
     "example-stdio-fastmcp": {
       "type": "stdio",

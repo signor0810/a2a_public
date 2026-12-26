@@ -13,9 +13,11 @@ import yaml
 
 from a2a_lib import herdr as herdr_mod
 from a2a_lib.adapters import all_adapters, get_adapter
+from a2a_lib.budget import requires_problem
 from a2a_lib.herdr import agent_info, agent_state, herdr, live_panes, prompt_confirmed, screen
 from a2a_lib.store import (
-    ASSETS_DIR, CFG, REGISTRY, ROOT, TEAM_FILE, die, find_team, git, in_work_tree, is_missing_path_var, load_team,
+    ASSETS_DIR, CFG, LOCAL_CONFIG, LOCAL_KEYS, REGISTRY, ROOT, TEAM_FILE, die, find_team, git, in_work_tree, is_foreign_path,
+    is_missing_path_var, load_team,
     master_tool, now, pkg_state, read_jsonl, register_role, registry, reindex_active_runs, resolve_role_vars, role_assets,
     role_cfg, role_mcp, role_model, role_ws, roles_root, scan_ancestors, session_vars,
 )
@@ -135,14 +137,14 @@ def team_report(path):
             problems.append(f"{r}：agent '{agent}' 沒有定義在 a2a.config.yaml")
         rvars, missing = resolve_role_vars(r, rc, strict=False)
         if missing:
-            problems.append(f"{r}：role.yaml 用到的機器變數沒有設定（a2a.config.yaml vars/role_vars）：{missing}")
+            problems.append(f"{r}：role.yaml 用到的機器變數沒有設定（本機設定檔 vars/role_vars）：{missing}")
         for vk, vinf in rvars.items():
             if is_missing_path_var(vinf["value"]):
                 warns.append(f"{r}：vars.{vk} 路徑不存在（{vinf['source']}）：{vinf['value']}")
         assets = role_assets(rc, pkg)
         for n, a in assets.items():
             if a["unresolved"]:
-                problems.append(f"{r}：資產 {n} 的路徑有沒設定的變數（a2a.config.yaml vars）：{a['path']}")
+                problems.append(f"{r}：資產 {n} 的路徑有沒設定的變數（本機設定檔 vars）：{a['path']}")
             elif not Path(a["path"]).exists():
                 problems.append(f"{r}：資產 {n} 不存在：{a['path']}")
         big = sum(
@@ -275,7 +277,7 @@ def cmd_team(a):
             f"roles: [{', '.join(roles)}]\n"
             f"# 只對這個專案生效的覆寫（不改角色包）。workspace 改了，這個專案的 trace 就和別的專案分開。\n"
             f"overrides: {{}}\n"
-            f"#  runner: {{workspace: D:/scratch/{project}/runner_temp, agent: claude, model: sonnet}}\n"
+            f"#  runner: {{workspace: <絕對路徑>/{project}/runner_temp, agent: claude, model: sonnet}}\n"
             f"# 改了 overrides 後跑 a2a team check --write-guide，A2A.md 的表格才會更新；改了 model 先跑 a2a doctor --role <角色>\n"
             f"# 呼叫樹預算（不寫＝用 a2a.config.yaml 的 budget:；0＝不限制；時間只警告不停止）：\n"
             f"# budget: {{max_children: 6, max_tree_runs: 15, max_tree_wall_s: 1h}}\n"
@@ -610,6 +612,15 @@ def _doctor_role(role, include_fallbacks=False, agent=None, model=None, timeout=
     return results
 
 
+def _path_values(d, prefix=""):
+    """(dotted key, value) of every string setting."""
+    for k, v in d.items():
+        if isinstance(v, dict):
+            yield from _path_values(v, f"{prefix}{k}.")
+        elif isinstance(v, str):
+            yield f"{prefix}{k}", v
+
+
 def cmd_doctor(a):
     if getattr(a, "reindex", False):
         active = reindex_active_runs()
@@ -647,10 +658,14 @@ def cmd_doctor(a):
 
     vars_status = {}
     for k, v in (CFG.get("vars") or {}).items():
-        exists = Path(str(v)).exists()
+        exists = Path(str(v)).exists() or shutil.which(str(v)) is not None
         vars_status[k] = {"value": v, "exists": exists}
         if not exists:
             warnings.append(f"vars.{k} 路徑不存在：{v}")
+
+    for key, v in _path_values(CFG):
+        if is_foreign_path(v):
+            problems.append(f"{key} 是 Windows 路徑，這台不能用：{v}（改本機設定檔，見 base/MACHINE_SETUP.md）")
 
     role_vars_status = {}
     for r in (registry().get("roles") or {}):
@@ -670,14 +685,23 @@ def cmd_doctor(a):
                     warnings.append(f"{r}.vars.{k} 路徑不存在（{src}）：{val}")
         for k in missing_r:
             role_vars_status[r][k] = {"value": None, "source": "missing", "exists": False}
-            problems.append(f"{r}.vars.{k} 未設定（a2a.config.yaml vars / role_vars）")
+            problems.append(f"{r}.vars.{k} 未設定（本機設定檔 vars / role_vars）")
 
     markers = _all_inherit_markers()
     ancestor_hits = {}
     strict_ancestor_hits = {}
     for r in (registry().get("roles") or {}):
-        ws = role_ws(r)
         rc = role_cfg(r)
+        unusable = requires_problem(rc)
+        if unusable:
+            warnings.append(f"{r} 在這台不能用：{unusable}")
+            continue
+        for key, v in [("workspace", rc.get("workspace")), *((f"vars.{k}", i["value"]) for k, i in resolve_role_vars(r, rc, strict=False)[0].items())]:
+            if is_foreign_path(v):
+                problems.append(f"{r} 的 {key} 是 Windows 路徑，這台不能用：{v}（改本機設定檔，見 base/MACHINE_SETUP.md）")
+        if is_foreign_path(rc.get("workspace") or CFG["workspace_fallback"]):
+            continue
+        ws = role_ws(r)
         def_agent = ((rc.get("runtime") or {}).get("default") or {}).get("agent", "claude")
         ad = get_adapter(def_agent) if def_agent in (CFG.get("agents") or {}) else None
         ad_markers = ad.inherit_markers() if ad else markers
@@ -710,6 +734,8 @@ def cmd_doctor(a):
 
     report = {
         "herdr": herdr_ver,
+        "local_config": {"file": LOCAL_CONFIG.as_posix() if LOCAL_CONFIG else None, "sets": LOCAL_KEYS},
+        "workspace_fallback": CFG["workspace_fallback"],
         "master_tool": master_tool(),
         "agents": agents_status,
         "vars": vars_status,

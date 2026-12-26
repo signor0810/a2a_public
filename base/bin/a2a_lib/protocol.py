@@ -18,7 +18,7 @@ from a2a_lib.herdr import (
     agent_gone, agent_info, agent_state, herdr, live_panes, notify, prompt_confirmed, ring, screen,
 )
 from a2a_lib.store import (
-    ACTIVE, ASSETS_DIR, CFG, REPLY_STATUS, ROOT, TOOL, active_cache_age_s, active_run_paths, active_runs_add,
+    ACTIVE, ASSETS_DIR, CFG, LOCAL_CONFIG, REPLY_STATUS, ROOT, TOOL, active_cache_age_s, active_run_paths, active_runs_add,
     active_runs_remove, add_message_locked, all_runs, append_ws_index, asset_fingerprint, atomic_write_json,
     atomic_write_text, body_from, clear_pane_run, die, find_team, git, index_add, init_meta, journal,
     last_activity, list_notify_projects, load_meta, load_team, locked, my_run, now, parse_front_matter,
@@ -499,6 +499,8 @@ def launch(run, meta, agent_key, model, direction):
     split += ["--pane", anchor_pane] if anchor_pane else ["--current"]
     for k, v in (("A2A_ROOT", ROOT.as_posix()), ("A2A_RUN_DIR", Path(run).as_posix()), ("A2A_ROLE", meta["role"])):
         split += ["--env", f"{k}={v}"]
+    if LOCAL_CONFIG:     # the pane does not inherit this shell's environment; the worker must read the same config
+        split += ["--env", f"A2A_LOCAL_CONFIG={LOCAL_CONFIG.as_posix()}"]
     for k, v in extra_env.items():
         split += ["--env", f"{k}={v}"]
     ok, res = herdr(*split)

@@ -1,5 +1,6 @@
-# a2a 全域設定（v3：只放這台機器的值；各家 CLI 行為與格式由 adapters/<agent>.py 負責）
-workspace_fallback: D:/scratch        # 角色沒設 workspace 時用 <這裡>/<role>_temp
+# a2a 全域設定：每台電腦都一樣的值。各家 CLI 行為與格式由 adapters/<agent>.py 負責。
+# 每台電腦不同的值（路徑、執行檔位置）不要寫在這裡，寫在那台的本機設定檔 ~/.config/a2a/config.yaml，
+# 同名的鍵會蓋過這裡。怎麼設定見 MACHINE_SETUP.md，範本是 config.local.example.yaml。
 max_depth: 3                          # 呼叫鏈最多幾層（depth-0 不算）
 default_direction: right              # 新 worker pane 從 caller pane 往哪邊切
 launch_timeout_s: 90                  # 等 Herdr 認出 agent 的上限
@@ -41,38 +42,22 @@ trust_dialog:
   detect: ["trust this folder", "Do you trust the contents", "Is this a project you created or one you trust"]
   accept: ["Yes, I trust this folder", "Yes, proceed", "Yes, I trust"]
 
-# 全機器共用的工具與設定目錄（主要供 mcp.json 的 {名稱} 替換與 profile: minimal 使用）
-# 角色專屬的 vars 預設值放在各角色包的 role.yaml；需要整台機器／換環境覆寫時填下方 role_vars
-vars:
-  uv: C:/Python313/Scripts/uv.exe
-  python: C:/Python313/python.exe
-  mcp_root: D:/Local_mcp_server
-  minimal_claude_dir: D:/a2a_profiles/minimal/claude     # Claude profile=minimal 設定目錄
+# vars（供 mcp.json 的 {名稱} 替換）和 role_vars（各角色在這台的路徑）都是機器值，寫在本機設定檔。
 
-# 選填：以機器層級覆寫特定角色的 vars（優先於 role.yaml 預設，低於 call/as --var）
-# role_vars:
-#   reporter:
-#     share_repo: D:/company_share_doc
-#     libreoffice: /usr/bin
-
-# 各家 agent 的機器路徑與模式切換。command_bin 必須是可執行檔（PATH 上的名字或完整路徑）：
+# 各家 agent 的模式切換。command_bin 是 PATH 上的名字；不在 PATH 上時，在本機設定檔寫完整路徑。必須是可執行檔：
 # a2a 有幾處直接執行程式、不經過 shell，csh/bash alias 無效；公司環境請把 alias 包成 wrapper script。
 agents:
   claude:
     command_bin: claude
-    session_root: D:/ClaudeData/projects
     cwd_mode: run
     profile: minimal
   agy:
     command_bin: agy
-    session_root: D:/AppData_Moved/.gemini/antigravity-cli/conversations
     cwd_mode: run
   cursor:
-    command_bin: D:/Tools/cursor-agent/bin/cursor-agent.cmd
-    session_root: D:/Tools/cursor-agent/home/chats
+    command_bin: cursor-agent
     cwd_mode: run
   opencode:
-    command_bin: D:/Tools/opencode/opencode.cmd
-    default_model: "dgx-local/qwen-local"
+    command_bin: opencode
     cwd_mode: run
     profile: default
