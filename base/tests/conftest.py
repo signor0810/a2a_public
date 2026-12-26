@@ -62,7 +62,8 @@ class A2A:
         home.mkdir()
         shutil.copytree(REPO, self.repo, ignore=COPY_IGNORE)
         # Tests are often started from inside a Herdr pane or an a2a run: none of that may leak in.
-        self.env = {k: v for k, v in os.environ.items() if not k.startswith(("A2A_", "HERDR_"))}
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith(("A2A_", "HERDR_", "XDG_"))
+                    and k != "CLAUDE_CONFIG_DIR"}
         self.env.update({
             "HOME": str(home), "USERPROFILE": str(home),
             "A2A_DRY_HERDR": "1",                       # "Herdr cannot be asked", not "the pane is gone"
