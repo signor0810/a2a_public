@@ -1,0 +1,2 @@
+run                                          verdict   agent/model (attempts)             v    fb  hi  viol sec   sessions
+20261206-120000_claude-sonnet_0001           accepted  claude/sonnet                      6    0   0   0    0     00000000-000

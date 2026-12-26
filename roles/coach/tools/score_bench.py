@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Score the coach on the offline benchmark (metrics M2 Diagnosis F1, M3 Routing Accuracy, M4 FAR_neg).
 
-Layout per case (see docs/METRICS.md §2):
+Layout per case (see DEV.md「怎麼量化 coach 的能力」§2):
   <bench>/<case>/ground_truth.yaml   kind: H|A|S|N ; defects: [{id, scope, layer}]   (N cases: defects: [])
   <bench>/<case>/match.yaml          written by the blinded matcher after the coach ran:
                                      proposals: [{proposal, defect: <id>|null, scope, layer}]

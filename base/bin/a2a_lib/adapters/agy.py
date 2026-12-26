@@ -1,10 +1,35 @@
 """Antigravity CLI (agy) adapter."""
+import json
 import os
+import re
 import shutil
 from datetime import datetime
 from pathlib import Path
 
 from a2a_lib.adapters import AgentAdapter
+
+
+def _skill_names(folder):
+    """Names under which the skill in `folder` can be listed: the folder name and its front-matter name."""
+    names = {folder.name}
+    try:
+        head = (folder / "SKILL.md").read_text(encoding="utf-8", errors="replace")[:2000]
+    except OSError:
+        return names
+    m = re.match(r"\ufeff?---\s*\n.*?^name:[ \t]*[\"']?([^\"'\n]+?)[\"']?[ \t]*$", head, re.S | re.M)
+    if m:
+        names.add(m.group(1))
+    return names
+
+
+def _skills_in(folder):
+    """Skill names found at `folder`: one skill, or a folder of skills."""
+    try:
+        if (folder / "SKILL.md").is_file():
+            return _skill_names(folder)
+        return {n for d in folder.iterdir() if d.is_dir() for n in _skill_names(d)}
+    except OSError:
+        return set()
 
 
 class AgyAdapter(AgentAdapter):
@@ -39,6 +64,38 @@ class AgyAdapter(AgentAdapter):
         },
     }
 
+    def home_config_dirs(self):
+        """agy's global config folder(s). agents.agy.home_config overrides; on Windows HOME and
+        USERPROFILE may differ, so every candidate is looked at."""
+        override = self.cfg().get("home_config")
+        if override:
+            return [Path(override).expanduser()]
+        homes = [Path.home()] + [Path(os.environ[k]) for k in ("HOME", "USERPROFILE") if os.environ.get(k)]
+        return list(dict.fromkeys(h / ".gemini" / "config" for h in homes))
+
+    def home_skill_names(self):
+        names = set()
+        for cfg_dir in self.home_config_dirs():
+            names |= _skills_in(cfg_dir / "skills")
+            try:
+                entries = json.loads((cfg_dir / "skills.json").read_text(encoding="utf-8-sig")).get("entries") or []
+            except (OSError, ValueError, AttributeError):
+                continue
+            for e in entries:
+                raw = e.get("path") if isinstance(e, dict) else e
+                if raw:
+                    p = Path(str(raw)).expanduser()
+                    names |= _skills_in(p if p.is_absolute() else cfg_dir / p)
+        return names
+
+    def write_skill_isolation(self, cwd, own):
+        """<cwd>/.agents/skills.json: hide the home skills, except names the role itself provides."""
+        exclude = sorted(self.home_skill_names() - set(own))
+        f = Path(cwd) / ".agents" / "skills.json"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps({"entries": [], "exclude": exclude}, ensure_ascii=False, indent=2), encoding="utf-8")
+        return exclude
+
     def inherit_markers(self):
         return [".agents", "AGENTS.md"]
 
@@ -47,14 +104,17 @@ class AgyAdapter(AgentAdapter):
         env = self.home_env()
         if (self.agent_home() / ".gemini").is_dir() and self._models(env):
             return env, None
-        return {}, (f"agy 還沒有隔離用的登入，worker 會讀到你個人的設定。只要做一次：用 HOME={self.agent_home().as_posix()} "
+        return {}, (f"agy 還沒有隔離用的登入，worker 會讀到你個人的設定（skill 會先藏起來，GEMINI.md 和 MCP 不會）。只要做一次：用 HOME={self.agent_home().as_posix()} "
                     "啟動 agy 並登入（見 base/MACHINE_SETUP.md）")
 
-    def prepare_workspace(self, cwd, *args, **kw):
+    def prepare_workspace(self, cwd, *args, env=None, **kw):
         # agy reads AGENTS.md, rules and skills of every folder up to the repository root. An empty .hg makes the
         # run that root (agy 1.6.4), while git still finds the project's own repository from here.
         (Path(cwd) / ".hg").mkdir(parents=True, exist_ok=True)
-        return super().prepare_workspace(cwd, *args, **kw)
+        ctx = super().prepare_workspace(cwd, *args, env=env, **kw)
+        if not env:     # no isolated login yet: at least hide the person's own skills by name
+            self.write_skill_isolation(cwd, ctx["skills"])
+        return ctx
 
     def _session_root(self, att):
         home = ((att or {}).get("env") or {}).get("HOME")

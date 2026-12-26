@@ -1,0 +1,23 @@
+name: dgx_maintainer
+version: 2
+purpose: >
+  維護「Windows 桌機 ↔ 本地模型主機」這一組：相容性檢查、更新評估、健康檢查、當機處理的步驟文件。
+  預設唯讀：不自己更新、重啟、改設定或停程序，永遠不遠端重開機或關機。
+can_call: []                  # 單向 worker
+requires: {protocol: 3, engine: ">=5.1 <6"}
+vars:                         # 本機值寫在本機設定檔（base/MACHINE_SETUP.md）的 role_vars.dgx_maintainer
+  ssh_host: null              # 模型主機的 ssh 別名；缺 → 要連主機時 reply question
+  ssh_bin: null               # ssh 程式完整路徑（Windows 建議設）；缺 → 用 PATH 上的 ssh
+  runbook_home: null          # 唯讀的 runbook 資料夾；缺 → 依任務檔，需要既有步驟時 reply question
+  desktop_repo: null          # 桌機端 app 的 git checkout；缺 → 桌機版本列「未知」
+assets: {}
+runtime:
+  default: {agent: claude, model: sonnet}
+  fallbacks:
+    - {agent: agy, model: null}
+  allowed_agents: [claude, agy]
+  permission_mode: auto
+verify:
+  - tools/check_report.py {work}
+memory: {read: [LESSONS.md, memory/], write_during_run: false}
+limits: {max_feedback_rounds: 3, idle_alert_min: 20}

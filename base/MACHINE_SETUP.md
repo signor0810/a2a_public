@@ -12,7 +12,7 @@
 - 沒有這個檔也能跑，全部用預設值。
 - 要放別的地方，設環境變數 `A2A_LOCAL_CONFIG` 指到檔案。指到不存在的檔案會直接報錯。
 - 從 `config.local.example.yaml` 複製一份開始改。
-- 各台電腦實際用的設定和同步方式，見 [machines/README.md](machines/README.md)。
+- 各台電腦實際用的設定和同步方式，見 [machines/MACHINES.md](machines/MACHINES.md)。
 
 ## 2. 可以設哪些參數
 

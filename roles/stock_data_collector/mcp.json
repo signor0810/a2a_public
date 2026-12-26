@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "twse-local": {
+      "type": "stdio",
+      "command": "{uv}",
+      "args": ["run", "--no-sync", "--frozen", "--directory", "{mcp_root}/TWSEMCPServer", "fastmcp", "run", "server.py"],
+      "env": {"PYTHONDONTWRITEBYTECODE": "1"}
+    }
+  }
+}

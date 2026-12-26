@@ -19,7 +19,7 @@ from a2a_lib.herdr import (
     agent_gone, agent_info, agent_state, herdr, live_panes, notify, prompt_confirmed, ring, screen,
 )
 from a2a_lib.store import (
-    ACTIVE, ASSETS_DIR, CFG, LOCAL_CONFIG, REPLY_STATUS, ROOT, TOOL, active_cache_age_s, active_run_paths, active_runs_add,
+    ACTIVE, CFG, LOCAL_CONFIG, REPLY_STATUS, ROOT, SNAPSHOT_SKIP_TOP, TOOL, active_cache_age_s, active_run_paths, active_runs_add,
     active_runs_remove, add_message_locked, all_runs, append_ws_index, asset_fingerprint,
     atomic_write_text, body_from, clear_pane_run, die, find_team, index_add, init_meta, journal,
     last_activity, list_notify_projects, load_meta, load_team, locked, my_run, now, parse_front_matter,
@@ -34,7 +34,7 @@ ENGINE_SKILL_NAMES = ("a2a",)  # provided by the engine (base/skills/); a role's
 
 
 def snapshot(role, dest):
-    """Copy the role package (without .git, assets/, _improve/ and engine-provided skills) to <run>/role/."""
+    """Copy the role package (without SNAPSHOT_SKIP_TOP and engine-provided skills) to <run>/role/."""
     pkg = role_pkg(role)
     sha, dirty = pkg_state(pkg)
     ver = role_cfg(role).get("version")
@@ -48,7 +48,7 @@ def snapshot(role, dest):
             tmp,
             ignore=lambda d, names: [
                 n for n in names
-                if n == ".git" or (n in (ASSETS_DIR, "_improve") and Path(d) == pkg) or (n in ENGINE_SKILL_NAMES and Path(d) == pkg / "skills")
+                if n == ".git" or (n in SNAPSHOT_SKIP_TOP and Path(d) == pkg) or (n in ENGINE_SKILL_NAMES and Path(d) == pkg / "skills")
             ],
         )
         (tmp / ".a2a_snapshot.json").write_text(
@@ -342,7 +342,7 @@ def launch(run, meta, agent_key, model, direction):
         extra_env, not_isolated = adapter.isolate(cwd)
         sid = adapter.prepare_session(cwd)
         eng = engine_skills(yaml.safe_load((snap / "role.yaml").read_text(encoding="utf-8")))
-        ctx = adapter.prepare_workspace(cwd, snap, mcp, assets, CFG.get("vars") or {}, perm, model=model, engine_skills=eng)
+        ctx = adapter.prepare_workspace(cwd, snap, mcp, assets, CFG.get("vars") or {}, perm, model=model, engine_skills=eng, env=extra_env)
     except OSError as e:
         meta.update(update_meta(run, lambda m: m.update({"status": "launch_failed"})))
         journal(run, f"[a2a] 準備執行工作目錄失敗：{e}")

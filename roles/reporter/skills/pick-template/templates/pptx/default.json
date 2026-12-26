@@ -1,0 +1,13 @@
+{
+  "name": "default",
+  "version": 1,
+  "description": "16:9，白底、深青色強調，配色與 html 模板一致。適合內部週報、決策簡報。",
+  "size": {"width_in": 13.333, "height_in": 7.5},
+  "fonts": {"title": "Microsoft JhengHei", "body": "Microsoft JhengHei"},
+  "colors": {
+    "bg": "FFFFFF", "text": "16202B", "muted": "56646F", "accent": "12697A",
+    "subtle": "EEF2F5", "border": "DCE3E9", "ok": "1C6B3A", "risk": "8C2F39"
+  },
+  "sizes": {"title": 32, "cover_title": 40, "subtitle": 18, "body": 18, "small": 12, "kpi_value": 36, "table": 14},
+  "footer": "{title} · {date}"
+}

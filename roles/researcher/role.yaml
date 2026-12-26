@@ -1,0 +1,19 @@
+name: researcher
+version: 2
+purpose: >
+  查清楚「是什麼、為什麼、風險在哪」，交出每個主張都附出處的背景摘要。
+  不改任何 codebase、不做需要改動系統的實驗、不下最終決策。
+can_call: []                  # 單向 worker：需要量測時自己在 work/ 跑唯讀小實驗，否則列為未解
+requires: {protocol: 3, engine: ">=5.1 <6"}
+vars: {}
+assets: {}
+runtime:
+  default: {agent: claude, model: sonnet}
+  fallbacks:
+    - {agent: agy, model: null}
+  allowed_agents: [claude, agy]
+  permission_mode: auto
+verify:
+  - tools/check_summary.py {run}
+memory: {read: [LESSONS.md, memory/], write_during_run: false}
+limits: {max_feedback_rounds: 3, idle_alert_min: 15}

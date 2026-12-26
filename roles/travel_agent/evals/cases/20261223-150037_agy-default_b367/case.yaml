@@ -1,0 +1,10 @@
+from_run: travel_agent/20261223-150037_agy-default_b367
+run_dir: D:/a2a_workspace_temp/travel_agent_temp/20261223-150037_agy-default_b367
+role_version: 2
+role_sha: 27dd5df
+verdict: accepted
+agent: agy
+model: null
+saved: '2026-12-23T15:03:11+08:00'
+note: inputs are referenced by absolute path in task.md; copy them here if they may
+  disappear

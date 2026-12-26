@@ -51,7 +51,7 @@ def test_max_depth_is_enforced(a2a):
 
 def test_snapshot_leaves_out_improve_folder(a2a, tmp_path):
     pkg = a2a.repo / "roles" / "intern"
-    expected = files_in(pkg)
+    expected = files_in(pkg) - {"DEV.md", "DEV_PENDING.md"}
     scratch = pkg / "_improve" / "scratch" / "x.md"
     scratch.parent.mkdir(parents=True)
     scratch.write_text("draft", encoding="utf-8")

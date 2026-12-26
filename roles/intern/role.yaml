@@ -1,5 +1,5 @@
 name: intern
-version: 8
+version: 9
 purpose: >
   基礎通用角色（Intern），亦作為建立任何專業角色的標準起點範本。
   由 `a2a call intern` 啟動執行通用任務（最上層 pane 或其他角色都可以叫），並在專案隊伍內協調其他角色；專業化時複製本包並按需填入 skills、mcp 與 assets。
@@ -18,7 +18,7 @@ purpose: >
 # 不要在這裡寫路徑：每台電腦不同。預設是本機設定的 workspace_fallback/<role>_temp（見引擎的 MACHINE_SETUP.md）
 
 # ------------------------------------------------------------------
-# 3. MCP 設定（預設指向空的 mcp.json；需啟用時改寫 mcp.json 即可，範本見 mcp.json.example）
+# 3. MCP 設定（預設指向空的 mcp.json；需啟用時改寫 mcp.json 即可）
 # ------------------------------------------------------------------
 mcp:
   config: mcp.json                # 標準 {"mcpServers": {...}}；{uv} {python} {mcp_root} 由本機設定檔的 vars 填入

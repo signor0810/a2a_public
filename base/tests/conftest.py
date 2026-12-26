@@ -11,6 +11,12 @@ import pytest
 REPO = Path(__file__).resolve().parents[2]
 COPY_IGNORE = shutil.ignore_patterns(".git", "state", "logs", "_improve", "assets", "__pycache__", ".pytest_cache")
 
+# Tests are often started from inside a Herdr pane or an a2a run, on a machine with its own settings: none of that may
+# leak in. Done once for the whole test process, so child processes started by any test are clean too.
+for _k in list(os.environ):
+    if _k.startswith(("A2A_", "HERDR_", "XDG_")) and _k != "A2A_RECORD_GOLDEN" or _k == "CLAUDE_CONFIG_DIR":
+        del os.environ[_k]
+
 # Only the commands the engine reads an answer from are modelled; everything else succeeds with an empty result.
 FAKE_HERDR = '''#!{python}
 import json, os, sys
@@ -61,9 +67,7 @@ class A2A:
         home = tmp / "home"
         home.mkdir()
         shutil.copytree(REPO, self.repo, ignore=COPY_IGNORE)
-        # Tests are often started from inside a Herdr pane or an a2a run: none of that may leak in.
-        self.env = {k: v for k, v in os.environ.items() if not k.startswith(("A2A_", "HERDR_", "XDG_"))
-                    and k != "CLAUDE_CONFIG_DIR"}
+        self.env = dict(os.environ)
         self.env.update({
             "HOME": str(home), "USERPROFILE": str(home),
             "A2A_DRY_HERDR": "1",                       # "Herdr cannot be asked", not "the pane is gone"

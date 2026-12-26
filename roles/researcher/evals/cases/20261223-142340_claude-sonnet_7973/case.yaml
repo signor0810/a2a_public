@@ -1,0 +1,10 @@
+from_run: researcher/20261223-142340_claude-sonnet_7973
+run_dir: D:/a2a_workspace_temp/researcher_temp/20261223-142340_claude-sonnet_7973
+role_version: 1
+role_sha: bb111d1
+verdict: accepted
+agent: claude
+model: sonnet
+saved: '2026-12-23T14:27:12+08:00'
+note: inputs are referenced by absolute path in task.md; copy them here if they may
+  disappear

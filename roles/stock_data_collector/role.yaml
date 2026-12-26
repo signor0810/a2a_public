@@ -1,0 +1,25 @@
+name: stock_data_collector
+version: 2
+purpose: >
+  用角色專屬的 twse-local MCP 收集公開的台股市場資料（大盤、法人、個股成交與估值、月營收、公告），
+  交出每個數字都有 id、出處與資料日期的 facts 檔。
+  不解讀、不預測、不給投資建議，不讀任何個人持倉或帳戶。
+can_call: []                  # 單向 worker
+requires: {protocol: 3, engine: ">=5.1 <6"}
+vars: {}
+assets:                       # 不進 git、不進快照；沒有這個檔時 a2a call 會拒絕，建法見 DEV.md
+  facts_db:
+    path: assets/facts.sqlite
+    write: true               # 交件前把通過驗證的 facts 匯入；只透過 tools/facts_db.py
+    desc: 歷史 facts 資料庫（SQLite），只透過角色快照的 tools/facts_db.py 讀寫
+mcp: {config: mcp.json}       # {uv} {mcp_root} 由 a2a.config.yaml 的 vars 填入
+runtime:
+  default: {agent: claude, model: sonnet}
+  fallbacks:
+    - {agent: agy, model: null}
+  allowed_agents: [claude, agy, cursor, opencode]
+  permission_mode: auto
+verify:
+  - tools/validate_facts.py {work}
+memory: {read: [LESSONS.md, memory/], write_during_run: false}
+limits: {max_feedback_rounds: 3, idle_alert_min: 15}

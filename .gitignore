@@ -4,5 +4,10 @@ __pycache__/
 .DS_Store
 # Local README backups (not published)
 README_local.md
-# Working files made while improving base/ or roles/ (see AGENTS.md)
-**/_improve/
+# 開發中間檔與開發 session 的設定（不進 git，見 AGENTS.md）
+_improve/
+.claude/
+.agents/
+# 本機私人設定與清單（base/registry.local.yaml、base/public_blocklist.local.txt…）
+*.local.*
+!config.local.example.yaml

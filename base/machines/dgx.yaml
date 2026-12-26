@@ -1,4 +1,4 @@
-# DGX（Linux）的 a2a 設定紀錄。說明見 README.md。
+# DGX（Linux）的 a2a 設定紀錄。說明見 MACHINES.md。
 # 複製到 ~/.config/a2a/config.yaml。沒寫的參數用引擎預設，例如 agent_home 是 ~/a2a/agent_home。
 workspace_fallback: ~/a2a/scratch
 vars:

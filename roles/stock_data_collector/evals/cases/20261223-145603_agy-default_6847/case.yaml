@@ -1,0 +1,10 @@
+from_run: stock_data_collector/20261223-145603_agy-default_6847
+run_dir: D:/a2a_workspace_temp/stock_data_collector_temp/20261223-145603_agy-default_6847
+role_version: 1
+role_sha: 009ae63
+verdict: accepted
+agent: agy
+model: null
+saved: '2026-12-23T14:59:15+08:00'
+note: inputs are referenced by absolute path in task.md; copy them here if they may
+  disappear

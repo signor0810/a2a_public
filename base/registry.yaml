@@ -4,3 +4,8 @@ roles_root: ../roles          # 所有角色包的共同上層；執行中整個
 roles:
   intern: ../roles/intern
   # coach: ../roles/coach     # 草稿，尚未啟用（can_call 指向已下架的 runner）
+  researcher: ../roles/researcher
+  reporter: ../roles/reporter
+  travel_agent: ../roles/travel_agent
+  dgx_maintainer: ../roles/dgx_maintainer
+  stock_data_collector: ../roles/stock_data_collector

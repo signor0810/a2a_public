@@ -144,6 +144,8 @@ SEND_TYPES = ["task", "answer", "feedback"]
 ACTIVE = {"starting", "working", "waiting_caller", "waiting_child", "needs_human", "stalled"}
 TEAM_FILE = "a2a_team.yaml"
 ASSETS_DIR = "assets"
+# Top-level entries of a role package that never enter a run: git data, assets and development files.
+SNAPSHOT_SKIP_TOP = (".git", ASSETS_DIR, "DEV.md", "DEV_PENDING.md", "_improve", ".claude", ".agents")
 
 _log_run = None
 _HOST = socket.gethostname()
@@ -357,7 +359,16 @@ def body_from(a):
 
 
 def registry():
-    return yaml.safe_load(REGISTRY.read_text(encoding="utf-8")) or {}
+    """registry.yaml, plus the roles of the optional registry.local.yaml (private to this machine, never committed)."""
+    reg = yaml.safe_load(REGISTRY.read_text(encoding="utf-8")) or {}
+    local = REGISTRY.with_name("registry.local.yaml")
+    if local.is_file():
+        try:
+            extra = (yaml.safe_load(local.read_text(encoding="utf-8")) or {}).get("roles") or {}
+            reg["roles"] = {**(reg.get("roles") or {}), **extra}
+        except (OSError, yaml.YAMLError, AttributeError, TypeError) as e:
+            die(f"cannot read {local.as_posix()}: {e}")
+    return reg
 
 
 def roles_root():
@@ -394,14 +405,21 @@ def git(pkg, *args):
     return p.returncode, (p.stdout or "") + (p.stderr or "")
 
 
-def pkg_state(pkg):
+def _dev_excludes(names):
+    return [f":(exclude){n}" for n in names if n != ".git"]
+
+
+def pkg_state(pkg, skip=None):
     """(short sha or None, porcelain status text) of a role package.
+
+    Development files (SNAPSHOT_SKIP_TOP) do not count; pass skip=() to look at everything.
 
     Scoped to the package folder (pathspec "."), so it works both when the package is its own
     repo and when it is a subfolder of one repo holding base/ and roles/ (a2a_public layout):
     sha = last commit that touched this folder, status = changes inside this folder only."""
-    rc, sha = git(pkg, "log", "-1", "--format=%h", "--", ".")
-    _, st = git(pkg, "status", "--porcelain", "--", ".")
+    spec = [".", *_dev_excludes(SNAPSHOT_SKIP_TOP if skip is None else skip)]
+    rc, sha = git(pkg, "log", "-1", "--format=%h", "--", *spec)
+    _, st = git(pkg, "status", "--porcelain", "--", *spec)
     return ((sha.strip() or None) if rc == 0 else None), st.strip()
 
 
@@ -522,7 +540,7 @@ def asset_fingerprint(path):
         st = p.stat()
         return f"file:{st.st_size}:{int(st.st_mtime)}"
     if (p / ".git").exists():
-        sha, dirty = pkg_state(p)
+        sha, dirty = pkg_state(p, skip=())
         return f"git:{sha}" + ("-dirty" if dirty else "")
     n = size = newest = 0
     for root, _, files in os.walk(p):

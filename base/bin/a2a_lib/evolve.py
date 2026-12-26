@@ -3,7 +3,7 @@
 new-role     copy a registered role (default: intern) into a new package and register it
 
 The engine only copies files. Judging and rewriting a role happens in a separate review session
-(base/ROLE_REVIEW.md; material from `a2a history <role>`), never in the engine.
+(roles/_sop/ROLE_EVOLUTION_SOP.md; material from `a2a history <role>`), never in the engine.
 (`promote` and `review-pack` were removed 2026-12-13.)
 """
 import json
@@ -13,11 +13,16 @@ from datetime import datetime
 from pathlib import Path
 
 from a2a_lib.store import (
-    ASSETS_DIR, ROOT, die, git, in_work_tree, register_role, registry, role_cfg, role_pkg, roles_root,
+    ASSETS_DIR, ROOT, SNAPSHOT_SKIP_TOP, die, git, in_work_tree, register_role, registry, role_cfg, role_pkg, roles_root,
 )
 
 NAME_RE = r"[a-z][a-z0-9_-]{0,30}"
-_SKIP_TOP = {".git", ASSETS_DIR, "_improve", "REVIEW.md", ".a2a_snapshot.json"}
+# development files never travel to a new role; README.md is not part of a role package
+_SKIP_TOP = {*SNAPSHOT_SKIP_TOP, "README.md", "REVIEW.md", ".a2a_snapshot.json"}
+_KEEP_DIRS = ("skills", "tools", "memory", "evals")
+_GITIGNORE = [("# review session 的暫存材料清單（不進 git）", ["REVIEW.md"]),
+              ("# 開發用與大型檔案（不進 git）", ["_improve/", ".claude/", ".agents/", f"{ASSETS_DIR}/"])]
+_GUIDES = "`roles/_sop/create_role_guide.md`（建立）、`roles/_sop/ROLE_EVOLUTION_SOP.md`（改進）"
 
 
 def _ignore(src_root):
@@ -45,22 +50,13 @@ def _set_yaml_key(text, key, value_block):
     return text.rstrip("\n") + "\n" + value_block
 
 
-_SKELETON_DROP = ["skills/TEMPLATE_SKILL.md", "tools/tool_template.py", "mcp.json.example", "evals/_template"]
-
-
 def _skeleton(dest, name):
-    """new-role from intern: keep intern's structure and role.yaml comments, but start ROLE.md / README /
-    LESSONS empty and drop intern's templates (2026-12-13: the 1_NEWS case needed 6+ manual clean-ups per role)."""
-    for rel in _SKELETON_DROP:
-        p = dest / rel
-        if p.is_dir():
-            shutil.rmtree(p)
-        elif p.exists():
-            p.unlink()
+    """new-role from intern: keep intern's structure and role.yaml comments, but start ROLE.md /
+    LESSONS empty."""
     (dest / "ROLE.md").write_text(f"""# {name}（第二層：角色）
 
 > 第一層（收發訊息、記錄、交件格式、retro）在 `BASE_AGENT.md`；這裡只寫這個角色**做什麼、怎麼做**。
-> TODO：每一節都改寫，寫完刪掉這行。寫法見引擎文件 §12、§17。
+> TODO：每一節都改寫，寫完刪掉這行。寫法見 {_GUIDES}。
 
 ## 職責
 一兩句：負責什麼、**不負責什麼**。
@@ -85,10 +81,28 @@ def _skeleton(dest, name):
 ## 何時找人類（needs_human）
 1.
 """, encoding="utf-8")
-    (dest / "README.md").write_text(
-        f"# 角色包：{name}\n\nTODO：一段話說明這個角色做什麼、預設 agent、資產、工具、怎麼呼叫。\n", encoding="utf-8")
     (dest / "LESSONS.md").write_text(
         f"# LESSONS — {name}\n\n> ≤30 條「遇到 X 時做 Y」的通用規則。agent 只能在 `retro.md` 提案，由人類合併。\n\n（尚無）\n",
+        encoding="utf-8")
+
+
+def _dev_files(dest, name):
+    """DEV.md / DEV_PENDING.md: notes for whoever develops the role; they never enter a run."""
+    (dest / "DEV.md").write_text(f"""# DEV — {name}
+
+> 開發用：不進 run、不影響 role sha。用 `a2a dev {name}` 開發；做法見 {_GUIDES}。
+
+## 這個角色怎麼理解
+
+## 已有的功能
+
+## 怎麼測試
+
+## 維護注意
+""", encoding="utf-8")
+    table = "| 日期 | 項目 | 備註 |\n|---|---|---|\n"
+    (dest / "DEV_PENDING.md").write_text(
+        f"# DEV_PENDING — {name}\n" + "".join(f"\n## {h}\n\n{table}" for h in ("Inbox", "已排定", "延後", "不做")),
         encoding="utf-8")
 
 
@@ -117,7 +131,7 @@ def seed_role(dest, name, src, origin, skeleton=False):
         rm = dest / "ROLE.md"
         body = rm.read_text(encoding="utf-8") if rm.exists() else ""
         rm.write_text(
-            f"> TODO（review 時刪掉這段）：本檔複製自 {origin}。請改寫成 **{name}** 的專長、做法、交付格式。\n\n" + body,
+            f"> TODO（review 時刪掉這段）：本檔複製自 {origin}。請改寫成 **{name}** 的專長、做法、交付格式；做法見 {_GUIDES}。\n\n" + body,
             encoding="utf-8",
         )
     (dest / "CHANGELOG.md").write_text(
@@ -125,9 +139,16 @@ def seed_role(dest, name, src, origin, skeleton=False):
     )
     gi = dest / ".gitignore"
     lines = gi.read_text(encoding="utf-8").splitlines() if gi.exists() else []
-    if "REVIEW.md" not in lines:
-        lines += ["# review session 的暫存材料清單（不進 git）", "REVIEW.md"]
+    for comment, rules in _GITIGNORE:
+        missing = [r for r in rules if r not in lines]
+        if missing:
+            lines += [comment, *missing]
     gi.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    _dev_files(dest, name)
+    for d in _KEEP_DIRS:
+        (dest / d).mkdir(exist_ok=True)
+        if not any((dest / d).iterdir()):
+            (dest / d / ".gitkeep").write_text("", encoding="utf-8")
     if not in_work_tree(dest):          # own repo; inside a repo that holds base/ and roles/, commit there instead
         git(dest, "init", "-q")
         for key in ("user.name", "user.email"):
@@ -152,4 +173,6 @@ def cmd_new_role(a):
     ver = role_cfg(src_role).get("version")
     rel, gitres = seed_role(dest, a.name, src, f"{src_role} v{ver}", skeleton=(src_role == "intern"))
     print(json.dumps({"role": a.name, "package": dest.as_posix(), "from": f"{src_role} v{ver}",
-                      "registered_as": rel, "git": gitres}, ensure_ascii=False))
+                      "registered_as": rel, "git": gitres,
+                      "next": "roles/_sop/create_role_guide.md；改進既有角色看 roles/_sop/ROLE_EVOLUTION_SOP.md"},
+                     ensure_ascii=False))

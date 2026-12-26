@@ -1,0 +1,21 @@
+name: travel_agent
+version: 3
+purpose: >
+  規劃或檢查旅遊行程，每個「錯了會毀掉行程」的事實都要過驗證閘門才算完成。
+  不訂位、不付款、不改使用者的旅遊資料夾。
+can_call: []                  # 單向 worker
+requires: {protocol: 3, engine: ">=5.1 <6"}
+vars:                         # 本機值寫在本機設定檔（base/MACHINE_SETUP.md）的 role_vars.travel_agent
+  travel_home: null           # 唯讀的旅遊資料夾（members/、knowledge/）；缺 → 任務檔要自帶約束，否則問
+  secrets_file: null          # KEY=VALUE 金鑰檔（Places、TDX）；缺 → 只能用環境變數，沒有就不做線上查核
+assets: {}
+runtime:
+  default: {agent: claude, model: sonnet}
+  fallbacks:
+    - {agent: agy, model: null}
+  allowed_agents: [claude, agy]
+  permission_mode: auto
+verify:
+  - tools/verify_plan.py {run}
+memory: {read: [LESSONS.md, memory/], write_during_run: false}
+limits: {max_feedback_rounds: 3, idle_alert_min: 20}

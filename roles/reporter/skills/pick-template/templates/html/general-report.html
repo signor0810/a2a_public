@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- reporter 模板 general-report v1：內部分享、任何材料都能用的簡單報告。{{...}} 是要填的位置；REPEAT 可重複；OPTIONAL 材料沒有就整段刪掉。填完刪掉所有模板註解。
+     結構參考 anthropics/html-effectiveness 11-status-report（MIT），配色與明暗主題沿用 internal-report。 -->
+<title>{{TITLE}}</title>
+<style>
+:root {
+  --bg-page: #f6f8fa; --bg-card: #ffffff; --bg-subtle: #eef2f5;
+  --text-main: #16202b; --text-muted: #56646f; --border-color: #dce3e9; --accent: #12697a;
+  --ok-fg: #1c6b3a; --ok-bg: #e4f2e9; --warn-fg: #8a5200; --warn-bg: #faefdc; --risk-fg: #8c2f39; --risk-bg: #f7e7e8;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg-page: #0d1318; --bg-card: #151d24; --bg-subtle: #1c262f;
+    --text-main: #e3eaef; --text-muted: #95a3b0; --border-color: #263039; --accent: #57b8c8;
+    --ok-fg: #84c99b; --ok-bg: #12301f; --warn-fg: #e0b070; --warn-bg: #33250f; --risk-fg: #de8189; --risk-bg: #3a1b1f;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg-page); color: var(--text-main); line-height: 1.7; font-size: 15px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+.wrap { max-width: 860px; margin: 0 auto; padding: 48px 20px 96px; }
+header { margin-bottom: 32px; }
+h1 { margin: 0 0 6px; font-size: 32px; line-height: 1.25; font-weight: 600; }
+.meta { color: var(--text-muted); font-size: 14px; }
+.meta > * + *::before { content: " · "; }
+.banner { font-size: 12px; letter-spacing: .08em; color: var(--warn-fg); background: var(--warn-bg); padding: 3px 10px; display: inline-block; margin-bottom: 10px; }
+section { margin-bottom: 40px; }
+h2 { font-size: 20px; font-weight: 600; margin: 0 0 4px; }
+hr.rule { border: 0; border-top: 1px solid var(--border-color); margin: 0 0 16px; }
+.tldr { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 8px; padding: 16px 20px; }
+.tldr ul { margin: 6px 0 0; padding-left: 20px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.stat { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 8px; padding: 16px 18px; }
+.stat.warn { background: var(--warn-bg); border-color: var(--warn-fg); }
+.stat .v { font-size: 30px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.stat .l { color: var(--text-muted); font-size: 13px; margin-top: 4px; }
+.stat .d { font-family: var(--mono); font-size: 12px; margin-top: 4px; color: var(--text-muted); }
+.stat .d.up { color: var(--ok-fg); } .stat .d.down { color: var(--risk-fg); }
+.points { margin: 0; padding-left: 20px; } .points li { margin-bottom: 10px; } .points strong { font-weight: 600; }
+.scroller { overflow-x: auto; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--border-color); vertical-align: top; }
+thead th { font-size: 12px; font-weight: 600; color: var(--text-muted); background: var(--bg-subtle); }
+tbody tr:last-child td { border-bottom: 0; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; background: var(--text-muted); }
+.dot.ok { background: var(--ok-fg); } .dot.warn { background: var(--warn-fg); } .dot.risk { background: var(--risk-fg); }
+.chart { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 8px; padding: 18px 20px 12px; }
+.chart svg { display: block; width: 100%; height: auto; }
+.chart .bar { fill: var(--accent); } .chart .axis { stroke: var(--border-color); } .chart text { fill: var(--text-muted); font-size: 12px; }
+.caption { color: var(--text-muted); font-size: 12px; margin-top: 8px; }
+.callout { padding: 12px 14px; margin: 12px 0; border-radius: 6px; background: var(--bg-subtle); }
+.callout.warn { color: var(--warn-fg); background: var(--warn-bg); } .callout.risk { color: var(--risk-fg); background: var(--risk-bg); }
+.open { background: var(--bg-subtle); border-radius: 8px; padding: 6px 18px; }
+.open .item { display: flex; gap: 12px; align-items: baseline; padding: 8px 0; }
+.open .item + .item { border-top: 1px solid var(--border-color); }
+.open .tag { font-family: var(--mono); font-size: 11px; padding: 2px 7px; border-radius: 4px; background: var(--bg-card); color: var(--text-muted); flex-shrink: 0; }
+details { margin-top: 12px; } summary { cursor: pointer; color: var(--accent); font-size: 14px; }
+code { font-family: var(--mono); font-size: .92em; }
+a { color: var(--accent); }
+footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--border-color); color: var(--text-muted); font-size: 13px; }
+footer ol { padding-left: 20px; margin: 6px 0 0; }
+@media print { body { background: #fff; } .wrap { padding-top: 0; } }
+</style></head><body><div class="wrap">
+
+<header>
+  <div class="banner">內部使用 · 請勿外流</div>
+  <h1>{{TITLE：寫結論或主題，例如「Q4 上線進度：3 項完成、1 項延後」}}</h1>
+  <p class="meta"><span>{{DATE_OR_RANGE}}</span><span>{{AUDIENCE_OR_TEAM}}</span><span>{{PURPOSE}}</span></p>
+</header>
+
+<section class="tldr">
+  <h2>重點</h2>
+  <!-- 3–5 點；讀者只看這裡也知道結論與要做的事。每點一句，有數字帶數字和日期 -->
+  <ul><li>{{KEY_POINT}}</li></ul>
+</section>
+
+<!-- OPTIONAL：材料有數字才放。每個值都要能在材料裡找到出處 -->
+<section>
+  <div class="stats">
+    <!-- REPEAT；要注意的加 class="stat warn"；d 用 up/down，並在文字寫出 ▲/▼ -->
+    <div class="stat"><div class="v">{{VALUE}}</div><div class="l">{{LABEL}}</div><div class="d up">{{DELTA：▲ 3 vs 上週}}</div></div>
+  </div>
+</section>
+
+<!-- OPTIONAL：重點之外的發現／亮點，每點粗體一句結論 + 一兩句說明 -->
+<section>
+  <h2>{{SECTION_TITLE：例如「發現」「亮點」}}</h2>
+  <hr class="rule">
+  <ul class="points"><li><strong>{{CLAIM}}</strong> {{DETAIL}}</li></ul>
+</section>
+
+<!-- REPEAT / OPTIONAL：表格節 -->
+<section>
+  <h2>{{SECTION_TITLE}}</h2>
+  <hr class="rule">
+  <p>{{ONE_LINE_INTRO（可刪）}}</p>
+  <div class="scroller"><table>
+    <thead><tr><th>{{COL}}</th><th class="num">{{NUM_COL}}</th><th>狀態</th></tr></thead>
+    <tbody><tr><td>{{CELL}}</td><td class="num">{{NUM}}</td><td><span class="dot ok"></span>{{STATUS_TEXT}}</td></tr></tbody>
+  </table></div>
+  <!-- OPTIONAL --><details><summary>{{完整資料}}</summary><p>{{DETAILS}}</p></details>
+</section>
+
+<!-- OPTIONAL：一張簡單 inline SVG 長條圖（數值照材料；寬度依比例算好再寫死，不要 JS） -->
+<section>
+  <h2>{{CHART_TITLE：寫結論}}</h2>
+  <hr class="rule">
+  <div class="chart">
+    <svg viewBox="0 0 600 160" role="img" aria-label="{{一句話描述圖}}">
+      <line class="axis" x1="90" y1="10" x2="90" y2="150"/>
+      <!-- REPEAT：每列 y += 35；width = 值 / 最大值 × 480 -->
+      <text x="82" y="32" text-anchor="end">{{LABEL}}</text><rect class="bar" x="90" y="18" width="{{W}}" height="20" rx="3"/><text x="{{W+96}}" y="32">{{VALUE}}</text>
+    </svg>
+    <div class="caption">{{資料來源與期間}}</div>
+  </div>
+</section>
+
+<!-- OPTIONAL：風險／注意事項 -->
+<div class="callout warn">{{RISK_OR_CAVEAT}}</div>
+
+<!-- OPTIONAL：待辦／未完成；誰、做什麼、何時，材料沒寫就不要編 -->
+<section>
+  <h2>待辦</h2>
+  <hr class="rule">
+  <div class="open">
+    <div class="item"><span class="tag">{{TAG：延後 / 待決定 / 下一步}}</span><span>{{ITEM}}</span></div>
+  </div>
+</section>
+
+<footer>
+  <div>產生：{{GENERATED_AT}} · reporter（a2a run {{RUN_ID}}）· 模板 general-report v1</div>
+  <ol><li>{{SOURCE：材料檔路徑或出處}}</li></ol>
+</footer>
+</div></body></html>

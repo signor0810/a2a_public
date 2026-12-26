@@ -1,0 +1,25 @@
+name: reporter
+version: 2
+purpose: >
+  把別人交來的材料（事實、研究摘要、run 結果）整理成給人看的成品：內部分享 .html、公開分享 .html、.pptx 簡報。
+  不做研究、不補資料、不改數字、不下結論。
+can_call: []                    # 單向 worker：材料不夠就問 caller，不自己去查
+requires: {protocol: 3, engine: ">=5.1 <6"}
+vars:                           # 本機值寫在本機設定檔（base/MACHINE_SETUP.md）的 role_vars.reporter
+  internal_share_dir: null      # 內部分享資料夾；缺 → 要分享時 reply question
+  deliver_to: null              # 任務指定交付位置時，只能複製到這底下；缺 → 不複製
+  share_repo: null              # 公開站的 git checkout（內含 publish.py）；缺 → 要公開時 reply question
+  public_blocklist: null        # 公開版絕不能出現的詞（一行一個）的檔案；缺 → 要公開時 reply question
+assets: {}
+runtime:
+  default: {agent: agy, model: null}
+  fallbacks:
+    - {agent: claude, model: sonnet}
+  allowed_agents: [claude, agy, cursor, opencode]
+  permission_mode: auto
+verify:
+  - tools/verify_outputs.py {work}
+memory:
+  read: [LESSONS.md, memory/, skills/pick-template/templates/catalog.yaml]
+  write_during_run: false
+limits: {max_feedback_rounds: 3, idle_alert_min: 20}

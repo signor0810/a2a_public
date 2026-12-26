@@ -1,7 +1,11 @@
 # CHANGELOG
 
-## v8 (2026-12-26)
+## v9 (2026-12-26)
 - `role.yaml`：拿掉寫死的 `workspace`，改用每台電腦本機設定的 `workspace_fallback`；註解同步。
+
+## v8 (2026-12-23)
+- 移除 README、範本檔與 `evals/_template/`，內容併入 `DEV.md`；新增 `DEV.md`、`DEV_PENDING.md`；空資料夾用 `.gitkeep`。
+- `.gitignore` 補 `_improve/`、`.claude/`、`.agents/`。`ROLE.md` 沒有改。
 
 ## v7 (2026-12-15)
 - 移除 `a2a as intern`／`a2a as --end` 的說明（引擎 2026-12-13 已移除 `as`）：intern 一律由 `a2a call intern` 啟動；`ROLE.md` 的「兩種啟動模式」改成「怎麼被啟動」。

@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v4（2026-12-26，草稿，未登記）
+- 拿掉寫死的 `workspace` 與 `state_dir` 路徑；`state_dir` 在本機設定檔的 `role_vars.coach` 填。
+
+## v3（2026-12-23，草稿，未登記）
+- `docs/DESIGN.md`、`docs/METRICS.md` 與各資料夾 README 併入 `DEV.md`；新增 `DEV.md`、`DEV_PENDING.md`；`ROLE.md` 只改指向文件的那一行。
+- `.gitignore` 補 `_improve/`、`.claude/`、`.agents/`、`assets/`。
+
 ## v2（2026-12-13，草稿，未登記）
 參考 dr eggbot（Lauren Tan）與社群拆解（botkits 的 design-a-grok-bot、transcript／routine healthcheck，grokbot-os 的 fleet-ops，pstack 原則）。
 - **考題（probes）**取代 M1–M8 當主要的進步指標：每個角色 4 題基本題（一般／不該做／該問人／材料不足），加上每個卡點一題；只記過／不過／沒考過，結果要有逐字證據。新工具 `score_probes.py`。

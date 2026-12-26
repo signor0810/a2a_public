@@ -1,4 +1,4 @@
-# 外部 Windows 的 a2a 設定紀錄。說明見 README.md。
+# 外部 Windows 的 a2a 設定紀錄。說明見 MACHINES.md。
 # 複製到 D:/AppData_Moved/.config/a2a/config.yaml，並用環境變數 A2A_LOCAL_CONFIG 指過去。
 # 規則：產生的資料一律放 D 槽，不放 C 槽。
 workspace_fallback: D:/scratch

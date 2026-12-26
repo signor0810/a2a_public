@@ -2,5 +2,7 @@
 __pycache__/
 # 角色資產：大型資料庫與工具，不進 git、不進快照（role.yaml assets）
 assets/
-# 改進角色時的中間檔，不進 git、不進快照
+# 開發用與大型檔案（不進 git）
 _improve/
+.claude/
+.agents/
