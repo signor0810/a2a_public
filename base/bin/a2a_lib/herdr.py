@@ -148,6 +148,35 @@ def prompt_confirmed(target, text, wait_s=8):
     return st in ("working", "blocked", "done"), f"agent did not start working (state={st})"
 
 
+def prompt_with_proof(target, pane, text, received, wait_s=20):
+    """Send `text` and wait until the agent itself shows it took it: received() -> (taken, session_id or None).
+    Herdr's working/done is not proof (agy 1.6.4 drops a prompt typed before its input box exists, yet
+    Herdr flashes working). No proof after wait_s: press Enter if the text still sits in the input box,
+    otherwise send it once more. Never sends a second time once the agent has shown it took the first.
+    Returns (ok, message, session_id)."""
+    ok, res = herdr("agent", "prompt", target, text)
+    if not ok:
+        return False, res, None
+    retried = None
+    for attempt in range(2):
+        for _ in range(wait_s):
+            taken, sid = received()
+            if taken:
+                return True, (f"taken after {retried}" if retried else "taken"), sid
+            time.sleep(1)
+        if attempt:
+            break
+        if text[:24] in screen(pane):
+            retried = "pressing Enter again"
+            herdr("agent", "send-keys", target, "enter")
+        else:
+            retried = "sending it again"
+            ok, res = herdr("agent", "prompt", target, text)
+            if not ok:
+                return False, f"resend failed: {res}", None
+    return False, f"the agent did not take the first prompt (no sign of it in its own log after {retried})", None
+
+
 def _resolve_pane_id(target):
     """Normalize target (pane_id or agent_name) to canonical pane_id before taking ring lock."""
     if not target:

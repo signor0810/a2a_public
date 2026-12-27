@@ -16,7 +16,7 @@ from a2a_lib import herdr as herdr_mod
 from a2a_lib.adapters import get_adapter
 from a2a_lib.card import build_card, write_card
 from a2a_lib.herdr import (
-    agent_gone, agent_info, agent_state, herdr, live_panes, notify, prompt_confirmed, ring, screen,
+    agent_gone, agent_info, agent_state, herdr, live_panes, notify, ring, screen,
 )
 from a2a_lib.store import (
     ACTIVE, CFG, LOCAL_CONFIG, REPLY_STATUS, ROOT, SNAPSHOT_SKIP_TOP, TOOL, active_cache_age_s, active_run_paths, active_runs_add,
@@ -412,7 +412,9 @@ def launch(run, meta, agent_key, model, direction):
     herdr("pane", "run", pane, cmd)
     journal(run, f"[a2a] attempt {att['n']}：{cmd}（pane {pane}）")
 
-    st = adapter.handle_startup(pane, herdr_mod, CFG.get("launch_timeout_s", 90), run)
+    st = adapter.handle_startup(pane, herdr_mod, CFG.get("launch_timeout_s", 90), run, att=att)
+    if att.get("input_unverified"):
+        journal(run, f"[a2a] 找不到 {agent_key} 自己的 log，只能靠 Herdr 的狀態判斷它能不能接收輸入")
     if st != "ready":
         status_val = "needs_human" if st == "blocked" else "launch_failed"
         def _startup_fail(m):
@@ -430,7 +432,9 @@ def launch(run, meta, agent_key, model, direction):
 
     write_boot(run, meta, skills, caps["skills_dirs"])
     boot_ts = time.time()
-    ok, res = prompt_confirmed(name, f"[A2A] 你是 {meta['role']}。請讀 {(Path(run) / 'BOOT.md').as_posix()} 並照做。")
+    ok, res, first_sid = adapter.send_first_prompt(
+        herdr_mod, name, pane, f"[A2A] 你是 {meta['role']}。請讀 {(Path(run) / 'BOOT.md').as_posix()} 並照做。", att)
+    first_note = res if isinstance(res, str) else None
     if not ok:
         for _ in range(20):
             if last_activity(run) > boot_ts:
@@ -438,8 +442,11 @@ def launch(run, meta, agent_key, model, direction):
                 journal(run, "[a2a] Herdr 狀態顯示 idle，但 run 目錄有活動，視為已開始工作")
                 break
             time.sleep(2)
+    if first_note:      # after the check above: the journal counts as run activity
+        journal(run, f"[a2a] 第一句話：{first_note}")
 
     att_snap = dict(meta["attempts"][-1])
+    att_snap["session_id"] = att_snap.get("session_id") or first_sid
     captured_sid = capture_session_id(att_snap)
     journal(run, f"[a2a] session id：{captured_sid}")
 

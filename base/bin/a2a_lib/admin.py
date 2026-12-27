@@ -18,7 +18,7 @@ import yaml
 from a2a_lib import herdr as herdr_mod
 from a2a_lib.adapters import all_adapters, get_adapter
 from a2a_lib.budget import requires_problem
-from a2a_lib.herdr import agent_info, agent_state, herdr, live_panes, prompt_confirmed, screen
+from a2a_lib.herdr import agent_info, agent_state, herdr, live_panes, screen
 from a2a_lib.store import (
     ASSETS_DIR, CFG, LOCAL_CONFIG, LOCAL_KEYS, REGISTRY, ROOT, SNAPSHOT_SKIP_TOP, TEAM_FILE, die, find_team, git, in_work_tree, is_foreign_path,
     is_missing_path_var, load_team,
@@ -461,15 +461,21 @@ def _doctor_agent(agent_key, cwd_mode_override=None):
         sys.exit(1)
     pane = res["result"]["pane"]["pane_id"]
     startup = "unknown"
+    prompt_ok, prompt_res = None, None
     session_file = None
     toast_res = None
+    att = {"n": 1, "agent": agent_key, "model": None, "session_id": sid, "cwd": cwd.as_posix(), "started": now()}
+    if extra_env:
+        att["env"] = extra_env
     try:
         herdr("pane", "run", pane, cmd)
-        startup = adapter.handle_startup(pane, herdr_mod, CFG.get("launch_timeout_s", 90))
+        startup = adapter.handle_startup(pane, herdr_mod, CFG.get("launch_timeout_s", 90), att=att)
         if startup == "ready":
             name = f"doc-{agent_key[:8]}-{secrets.token_hex(2)}"
             herdr("agent", "rename", pane, name)
-            prompt_confirmed(name, "Reply with the single word OK and stop immediately.", wait_s=5)
+            prompt_ok, prompt_res, first_sid = adapter.send_first_prompt(
+                herdr_mod, name, pane, "Reply with the single word OK and stop immediately.", att, wait_s=5)
+            sid = sid or first_sid
             time.sleep(2)
             deadline = time.time() + 45
             while time.time() < deadline:
@@ -478,19 +484,19 @@ def _doctor_agent(agent_key, cwd_mode_override=None):
                 time.sleep(1)
             if not sid:
                 sid = ((agent_info(name) or {}).get("agent_session") or {}).get("value")
+            if not sid:
+                sid = adapter.discover_session_id(att)
     finally:
         herdr("pane", "close", pane)
         time.sleep(1)
 
-    att = {"n": 1, "agent": agent_key, "model": None, "session_id": sid, "cwd": cwd.as_posix()}
-    if extra_env:
-        att["env"] = extra_env
+    att["session_id"] = sid
     session_file = adapter.collect_session({"ws": ws_base.as_posix()}, att, run_dir / "sessions")
     t_ok, t_res = herdr("notification", "show", f"A2A doctor ({agent_key})", "--body", f"startup={startup}", "--sound", "request")
     toast_res = t_res if t_ok else str(t_res)
 
     sess_ok = bool(session_file) and Path(session_file).exists()
-    overall = (startup == "ready") and sess_ok
+    overall = (startup == "ready") and bool(prompt_ok) and sess_ok
     out = {
         "agent": agent_key,
         "cwd_mode": cwd_mode,
@@ -500,6 +506,8 @@ def _doctor_agent(agent_key, cwd_mode_override=None):
         "cwd": cwd.as_posix(),
         "skills_synced": ctx.get("skills", []),
         "startup": startup,
+        "input_verified": None if startup != "ready" else not att.get("input_unverified"),
+        "first_prompt": {"ok": prompt_ok, "result": prompt_res if isinstance(prompt_res, str) else None},
         "session_id": sid,
         "session_file": session_file,
         "session_collected": sess_ok,
