@@ -63,6 +63,7 @@
 | 改角色不影響執行中的 run | 拿掉守衛；同角色有未結案 run 也能 `save-eval` | 5.2.0 | `a6262b4` |
 | run 卡 | 結案時產生 `card.json` | 5.2.0 | `b3195f9` |
 | agy 第一句話不再消失 | 等 agy 自己的 log 說能輸入才送；以 log 的 `HandleUserInput` 確認、沒收到重送一次；session id 取自 log；`doctor --agent` 同一套（ENGINE_CONTRACT §9） | 5.2.1 | `fix/agy-first-prompt` |
+| worker 的 Python 用 UTF-8 | 開 pane 時帶 `PYTHONIOENCODING=utf-8`（`herdr.PANE_ENV`），Windows 主控台印中文不再出錯 | 5.2.2 | `fix/research-latest` |
 
 ## 怎麼測試
 

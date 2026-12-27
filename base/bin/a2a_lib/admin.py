@@ -18,7 +18,7 @@ import yaml
 from a2a_lib import herdr as herdr_mod
 from a2a_lib.adapters import all_adapters, get_adapter
 from a2a_lib.budget import requires_problem
-from a2a_lib.herdr import agent_info, agent_state, herdr, live_panes, screen
+from a2a_lib.herdr import PANE_ENV, agent_info, agent_state, herdr, live_panes, screen
 from a2a_lib.store import (
     ASSETS_DIR, CFG, LOCAL_CONFIG, LOCAL_KEYS, REGISTRY, ROOT, SNAPSHOT_SKIP_TOP, TEAM_FILE, die, find_team, git, in_work_tree, is_foreign_path,
     is_missing_path_var, load_team,
@@ -452,7 +452,7 @@ def _doctor_agent(agent_key, cwd_mode_override=None):
     split = ["pane", "split", "--direction", "right", "--cwd", cwd.as_posix(), "--no-focus"]
     cur_pane = os.environ.get("HERDR_PANE_ID")
     split += ["--pane", cur_pane] if cur_pane else ["--current"]
-    for k, v in extra_env.items():
+    for k, v in (*PANE_ENV, *extra_env.items()):
         split += ["--env", f"{k}={v}"]
     ok, res = herdr(*split)
     if not ok:

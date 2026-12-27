@@ -1,5 +1,5 @@
 [
-  "pane split --direction right --cwd <TMP>/scratch/stock_data_collector_temp --no-focus --pane w0:p1 --env A2A_ROOT=<TMP>/base --env A2A_RUN_DIR=<TMP>/scratch/stock_data_collector_temp/20261206-120000_claude-sonnet_0001 --env A2A_ROLE=stock_data_collector",
+  "pane split --direction right --cwd <TMP>/scratch/stock_data_collector_temp --no-focus --pane w0:p1 --env A2A_ROOT=<TMP>/base --env A2A_RUN_DIR=<TMP>/scratch/stock_data_collector_temp/20261206-120000_claude-sonnet_0001 --env A2A_ROLE=stock_data_collector --env PYTHONIOENCODING=utf-8",
   "pane rename w1:p1 stock_data_collector·0001",
   "pane run w1:p1 claude --session-id 00000000-0000-0000-0000-000000000001 --setting-sources project,local --strict-mcp-config --settings <TMP>/scratch/stock_data_collector_temp/.a2a/claude_settings.json --model sonnet --dangerously-skip-permissions --mcp-config <TMP>/scratch/stock_data_collector_temp/.a2a/claude_mcp.json",
   "agent list",

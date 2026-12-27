@@ -16,7 +16,7 @@ from a2a_lib import herdr as herdr_mod
 from a2a_lib.adapters import get_adapter
 from a2a_lib.card import build_card, write_card
 from a2a_lib.herdr import (
-    agent_gone, agent_info, agent_state, herdr, live_panes, notify, ring, screen,
+    PANE_ENV, agent_gone, agent_info, agent_state, herdr, live_panes, notify, ring, screen,
 )
 from a2a_lib.store import (
     ACTIVE, CFG, LOCAL_CONFIG, REPLY_STATUS, ROOT, SNAPSHOT_SKIP_TOP, TOOL, active_cache_age_s, active_run_paths, active_runs_add,
@@ -389,7 +389,8 @@ def launch(run, meta, agent_key, model, direction):
     anchor = caller_target(meta)
     anchor_pane = anchor if (anchor and ":" in str(anchor)) else ((agent_info(anchor) or {}).get("pane_id") if anchor else None)
     split += ["--pane", anchor_pane] if anchor_pane else ["--current"]
-    for k, v in (("A2A_ROOT", ROOT.as_posix()), ("A2A_RUN_DIR", Path(run).as_posix()), ("A2A_ROLE", meta["role"])):
+    for k, v in (("A2A_ROOT", ROOT.as_posix()), ("A2A_RUN_DIR", Path(run).as_posix()), ("A2A_ROLE", meta["role"]),
+                 *PANE_ENV):
         split += ["--env", f"{k}={v}"]
     if LOCAL_CONFIG:     # the pane does not inherit this shell's environment; the worker must read the same config
         split += ["--env", f"A2A_LOCAL_CONFIG={LOCAL_CONFIG.as_posix()}"]

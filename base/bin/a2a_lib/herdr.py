@@ -16,6 +16,8 @@ TRUST_DETECT = re.compile("|".join(map(re.escape, CFG["trust_dialog"]["detect"])
 TRUST_ACCEPT = re.compile("|".join(map(re.escape, CFG["trust_dialog"]["accept"])), re.I)
 OPTION = re.compile(r"^\s*(❯|>)?\s*(\d+\.\s*)?(Yes|No)\b", re.I)
 RING_MIN_INTERVAL_S = 1.5
+# Set in every worker pane: on Windows, Python there otherwise prints in the console code page and fails on Chinese.
+PANE_ENV = (("PYTHONIOENCODING", "utf-8"),)
 
 
 def herdr(*args):
