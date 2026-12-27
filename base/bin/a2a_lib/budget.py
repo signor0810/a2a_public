@@ -17,7 +17,7 @@ import yaml
 
 from a2a_lib.store import CFG, ROOT, die, load_meta, now, role_pkg
 
-ENGINE_VERSION = "5.2.0"
+ENGINE_VERSION = "5.2.1"
 PROTOCOL_VERSION = 3
 
 # ---------------------------------------------------------------- budget

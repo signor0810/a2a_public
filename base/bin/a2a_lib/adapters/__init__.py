@@ -288,8 +288,15 @@ class AgentAdapter:
         cmd_tmpl = fill(a["command"], {"command_bin": a.get("command_bin", self.key)})
         return " ".join(fill(cmd_tmpl, sub).split())
 
-    def handle_startup(self, pane, herdr_mod, timeout, run=None):
+    def handle_startup(self, pane, herdr_mod, timeout, run=None, att=None):
+        """'ready' once the agent can take its first prompt. att: the attempt (cwd, started, env), if known."""
         return herdr_mod.wait_ready(pane, timeout, run)
+
+    def send_first_prompt(self, herdr_mod, target, pane, text, att, wait_s=8):
+        """Send the first prompt and confirm the agent started. Returns (ok, message, session_id or None).
+        Default: trust Herdr's state (working/blocked) after the prompt."""
+        ok, res = herdr_mod.prompt_confirmed(target, text, wait_s=wait_s)
+        return ok, res, None
 
     def _session_root(self, att):
         return str(self.cfg().get("session_root") or "")

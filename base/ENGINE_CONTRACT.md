@@ -52,7 +52,7 @@
 | （無） | `call` | `starting`（`--no-launch`：`pending_launch`） |
 | `starting` | 準備失敗、pane 開不起來、啟動逾時 | `launch_failed` |
 | `starting` | 啟動時停在對話框 | `needs_human` |
-| `starting` | 送出第一句話後 agent 沒開始工作 | `boot_failed` |
+| `starting` | 送出第一句話後 agent 沒開始工作（agy：重送一次後它自己的 log 仍沒收到） | `boot_failed` |
 | `starting` | 正常啟動 | `working` |
 | `working` | 派出子 run | `waiting_child` |
 | `waiting_child` | 任一子 run 回覆（progress 除外） | `working` |
@@ -120,9 +120,24 @@ worker 只載入角色快照和 a2a 寫進 run 的設定。沒隔離成功時照
 | 角色 MCP | 有 | 有 | 有 | 有 |
 | deny 規則 | 檔案＋shell 指令 | 檔案＋指令 | 檔案寫入 | 檔案編輯 |
 | 列得出 model（派工前檢查） | 否 | 是 | 是 | 是 |
-| session id | 引擎指定 | Herdr 回報，或從 transcript 找 | 預先建立 | 引擎產生 |
+| 確認收到第一句話 | Herdr 狀態 | 自己的 log（§9） | Herdr 狀態 | Herdr 狀態 |
+| session id | 引擎指定 | 自己的 log、Herdr 回報，或從 transcript 找 | 預先建立 | 引擎產生 |
 | token 用量 | 有 | 有 | 無 | 有 |
 | 隔離（§7） | 有 | 登入後有 | 無 | 有 |
 | `a2a dev` | 有 | 有 | 無 | 無 |
 
 轉接層的指令模板與路徑可在設定檔的 `agents.<agent>.*` 覆寫。
+
+## 9. 啟動與第一句話（`adapters/`、`herdr.py`）
+
+轉接層的兩個方法決定什麼時候送、怎麼確認送到；`call`、`retry` 和 `doctor --agent` 都用同一套：
+
+- `handle_startup(pane, herdr, timeout, run, att)`：回 `ready` 才送第一句話。預設看 Herdr 的 `idle`／`done`。
+- `send_first_prompt(herdr, target, pane, text, att)`：回 `(ok, 訊息, session id)`。預設送出後看 Herdr 變成 `working`／`blocked`。
+
+agy（1.6.4）在 Herdr 報 `idle` 之後幾秒才能接收輸入，這段時間送出的話會消失，Herdr 卻短暫顯示 `working`。所以 agy 改看自己的 log（家目錄下 `.gemini/antigravity-cli/log/cli-*.log`，以 `workspaceDirs=[<run 資料夾>]` 認出是這次的）：
+
+1. 等 log 出現 `CLI ready for user input` 才送。
+2. 送出後等 `HandleUserInput`；20 秒內沒有：輸入框裡還有那句話就只按 Enter，否則重送一次；log 已經收到就不會再送。再等 20 秒仍沒有就是 `boot_failed`。
+3. session id 取 log 的 `Created conversation <id>`。
+4. 找不到這次的 log（其他版本、其他路徑）：退回 Herdr 狀態，並在 `journal.md` 註明。

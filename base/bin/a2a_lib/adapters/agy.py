@@ -3,10 +3,17 @@ import json
 import os
 import re
 import shutil
+import time
 from datetime import datetime
 from pathlib import Path
 
 from a2a_lib.adapters import AgentAdapter
+
+# Lines of agy's own log (log/cli-<time>.log, agy 1.6.4) that the engine relies on.
+LOG_WORKSPACE = re.compile(r"workspaceDirs=\[([^\]\n]*)\]")
+LOG_READY = "CLI ready for user input"
+LOG_INPUT = "HandleUserInput called with text:"
+LOG_CONVERSATION = re.compile(r"Created conversation ([0-9a-fA-F-]{8,})")
 
 
 def _skill_names(folder):
@@ -120,10 +127,87 @@ class AgyAdapter(AgentAdapter):
         home = ((att or {}).get("env") or {}).get("HOME")
         return f"{home}/.gemini/antigravity-cli/conversations" if home else super()._session_root(att)
 
+    # ---- agy's own log: one log/cli-<time>.log per process (agy 1.6.4) ----
+    def _cli_roots(self, att):
+        home = ((att or {}).get("env") or {}).get("HOME")
+        homes = [Path(home)] if home else [Path.home()] + [Path(os.environ[k]) for k in ("HOME", "USERPROFILE") if os.environ.get(k)]
+        return list(dict.fromkeys(h / ".gemini" / "antigravity-cli" for h in homes))
+
+    def _run_log(self, att):
+        """Text of agy's log for this attempt: the newest log started since the attempt whose
+        workspaceDirs line names the attempt's folder. None when there is no such log."""
+        cwd = (att or {}).get("cwd")
+        if not cwd:
+            return None
+        want = Path(cwd).as_posix().lower()
+        try:
+            since = datetime.fromisoformat(att["started"]).timestamp() - 5
+        except (KeyError, ValueError, TypeError):
+            since = 0
+        for root in self._cli_roots(att):
+            try:
+                logs = sorted((f for f in (root / "log").glob("cli-*.log") if f.stat().st_mtime >= since), reverse=True)
+            except OSError:
+                continue
+            for f in logs:
+                try:
+                    text = f.read_text(encoding="utf-8", errors="replace")[:2_000_000]
+                except OSError:
+                    continue
+                m = LOG_WORKSPACE.search(text)
+                if m and want in m.group(1).replace("\\\\", "/").replace("\\", "/").lower():
+                    return text
+        return None
+
+    def handle_startup(self, pane, herdr_mod, timeout, run=None, att=None):
+        """Herdr reports agy idle seconds before agy can take input; a prompt sent in between is lost
+        (seen on Windows, agy 1.6.4 / Herdr 0.9.5). Also wait for agy's own log to say it is ready.
+        No log at all (another agy version or layout): Herdr's state is all there is."""
+        st = super().handle_startup(pane, herdr_mod, timeout, run)
+        if st != "ready" or att is None:
+            return st
+        seen_log = False
+        for _ in range(max(int(timeout), 1)):
+            text = self._run_log(att)
+            if text is not None:
+                seen_log = True
+                if LOG_READY in text:
+                    time.sleep(1)   # the line comes just before the input box is drawn
+                    return "ready"
+            time.sleep(1)
+        if seen_log:
+            return "timeout:agy log never said ready"
+        att["input_unverified"] = True
+        return "ready"
+
+    def send_first_prompt(self, herdr_mod, target, pane, text, att, wait_s=8):
+        """Proof that agy took the prompt comes from its own log (HandleUserInput, then the new
+        conversation's id), not from Herdr's working state."""
+        if att.get("input_unverified") or self._run_log(att) is None:
+            return super().send_first_prompt(herdr_mod, target, pane, text, att, wait_s)
+
+        def received():
+            log = self._run_log(att) or ""
+            if LOG_INPUT not in log:
+                return False, None
+            m = LOG_CONVERSATION.search(log)
+            return True, m.group(1) if m else None
+        ok, res, sid = herdr_mod.prompt_with_proof(target, pane, text, received)
+        if ok and not sid:
+            for _ in range(5):      # the conversation is created a moment after the input is logged
+                time.sleep(1)
+                sid = received()[1]
+                if sid:
+                    break
+        return ok, res, sid
+
     def discover_session_id(self, att):
         """Herdr does not always report agy's conversation id (seen on 0.9.5). Find it on disk:
-        a brain/<id>/ written since the attempt started whose transcript mentions the run folder
-        (the BOOT prompt carries that path)."""
+        first agy's own log of this attempt, then a brain/<id>/ written since the attempt started
+        whose transcript mentions the run folder (the BOOT prompt carries that path)."""
+        m = LOG_CONVERSATION.search(self._run_log(att) or "")
+        if m:
+            return m.group(1)
         root = self._session_root(att)
         cwd = att.get("cwd")
         if not root or not cwd:
