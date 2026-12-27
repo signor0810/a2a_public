@@ -47,3 +47,19 @@ python -m pytest base/tests -q
   3. `git status`、`git diff` 只有這次該改的檔案。
   4. 程式行為變了，對應的 `DEV.md`、`ENGINE_CONTRACT.md` 一起改（`DEV.md` §5）。
   5. 改了角色的內容：`role.yaml` `version` +1、寫 `CHANGELOG.md`。
+
+## 8. 三個環境的分工
+
+| 環境 | `base/` | 角色 |
+|---|---|---|
+| DGX | 主要在這裡改 | 可以開發 |
+| 外部 Windows | 原則上不改，只修機器造成的問題 | 可以開發，並負責使用與驗證 |
+| 公司內部 | 不改；和外部的差異寫成報告，由人帶出來 | 可以開發，留在內部 |
+
+- `main` 是唯一的共用版本。要改時從 `main` 開臨時分支，合併後刪掉；不留每台機器的長期分支。
+- Windows 遇到 `base/` 的問題：
+  1. 改本機設定能解決，就不動 `base/`。
+  2. 每台都會遇到，或角色需要引擎的新功能：寫清楚狀況，交給 DGX 改。
+  3. 只有 Windows 會遇到：先告訴 DGX，再開臨時分支修。只修這一件事、附測試，修完馬上合併，不留在 Windows 自己用。
+- 一個角色同一時間只由一台改。只能在某個平台跑的角色，在 `role.yaml` 寫 `platforms: [windows]`（或 `[linux]`）。
+- 進 `main` 前：Windows 和 DGX 各自跑過 §7 的測試與檢查，而且人同意。
