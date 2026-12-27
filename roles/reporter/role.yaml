@@ -14,7 +14,7 @@ assets: {}
 runtime:
   default: {agent: agy, model: null}
   fallbacks:
-    - {agent: claude, model: sonnet}
+    - {agent: claude, model: claude-sonnet-5-6}
   allowed_agents: [claude, agy, cursor, opencode]
   permission_mode: auto
 verify:

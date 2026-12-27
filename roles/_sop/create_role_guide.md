@@ -88,7 +88,7 @@ vars: {}                      # {名稱: 預設值}；不知道寫 null
 assets: {}
 mcp: {config: mcp.json}       # 沒有 MCP 就整段刪掉
 runtime:
-  default: {agent: claude, model: sonnet}     # model 一定要寫（使用者設定不會帶進 worker）
+  default: {agent: claude, model: claude-sonnet-5-6}     # model 一定要寫，而且寫完整版本；簡稱 sonnet 在不同版本的 CLI 會對到不同模型
   fallbacks:
     - {agent: agy, model: null}
   allowed_agents: [claude, agy, cursor, opencode]

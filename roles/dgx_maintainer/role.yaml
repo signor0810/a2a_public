@@ -1,5 +1,5 @@
 name: dgx_maintainer
-version: 2
+version: 3
 purpose: >
   維護「Windows 桌機 ↔ 本地模型主機」這一組：相容性檢查、更新評估、健康檢查、當機處理的步驟文件。
   預設唯讀：不自己更新、重啟、改設定或停程序，永遠不遠端重開機或關機。
@@ -12,7 +12,7 @@ vars:                         # 本機值寫在本機設定檔（base/MACHINE_SE
   desktop_repo: null          # 桌機端 app 的 git checkout；缺 → 桌機版本列「未知」
 assets: {}
 runtime:
-  default: {agent: claude, model: sonnet}
+  default: {agent: claude, model: claude-sonnet-5-6}
   fallbacks:
     - {agent: agy, model: null}
   allowed_agents: [claude, agy]

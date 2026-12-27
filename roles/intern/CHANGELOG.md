@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## v10 (2026-12-28)
+- `role.yaml`：Claude 的預設模型寫死成 `claude-sonnet-5-6`。只寫 `sonnet` 時，不同版本的 Claude Code 會對到不同模型（同一天 Windows 是 5.6、DGX 是 5.5）。
+
 ## v9 (2026-12-26)
 - `role.yaml`：拿掉寫死的 `workspace`，改用每台電腦本機設定的 `workspace_fallback`；註解同步。
 

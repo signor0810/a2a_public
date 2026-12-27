@@ -8,7 +8,7 @@ requires: {protocol: 3, engine: ">=5.1 <6"}
 vars: {}
 assets: {}
 runtime:
-  default: {agent: claude, model: sonnet}
+  default: {agent: claude, model: claude-sonnet-5-6}
   fallbacks:
     - {agent: agy, model: null}
   allowed_agents: [claude, agy]

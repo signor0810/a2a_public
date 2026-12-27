@@ -1,5 +1,5 @@
 name: stock_data_collector
-version: 2
+version: 3
 purpose: >
   用角色專屬的 twse-local MCP 收集公開的台股市場資料（大盤、法人、個股成交與估值、月營收、公告），
   交出每個數字都有 id、出處與資料日期的 facts 檔。
@@ -14,7 +14,7 @@ assets:                       # 不進 git、不進快照；沒有這個檔時 a
     desc: 歷史 facts 資料庫（SQLite），只透過角色快照的 tools/facts_db.py 讀寫
 mcp: {config: mcp.json}       # {uv} {mcp_root} 由 a2a.config.yaml 的 vars 填入
 runtime:
-  default: {agent: claude, model: sonnet}
+  default: {agent: claude, model: claude-sonnet-5-6}
   fallbacks:
     - {agent: agy, model: null}
   allowed_agents: [claude, agy, cursor, opencode]

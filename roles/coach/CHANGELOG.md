@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## v5 (2026-12-28)
+- `role.yaml`：Claude 的預設模型寫死成 `claude-opus-5-6`。只寫 `opus` 時，不同版本的 Claude Code 會對到不同模型（同一天 Windows 是 5.6、DGX 是 5.5）。
+
 ## v4（2026-12-26，草稿，未登記）
 - 拿掉寫死的 `workspace` 與 `state_dir` 路徑；`state_dir` 在本機設定檔的 `role_vars.coach` 填。
 

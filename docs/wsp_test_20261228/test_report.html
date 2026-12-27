@@ -85,6 +85,12 @@ p,li{max-width:70ch}a{color:inherit;text-underline-offset:3px}.mut{color:var(--m
 <tr><td>Windows a2a 重跑</td><td class="l">對</td><td class="w">最完整，部落格日期和最大規模都有</td></tr>
 <tr><td>DGX a2a 重跑</td><td class="l">照 arXiv 日期是對的</td><td class="w">仍沒寫出最大規模，也沒查到部落格</td></tr></tbody></table></div>
 
+<h3>DGX 第一輪為什麼會漏</h3>
+<ul><li><strong>漏掉 2612.40244：</strong>DGX 的 bare 和 researcher 都用 arXiv API 查「weight-space programming」這個詞。這個查詢只比對標題和摘要，而這篇只在本文用到這個詞，所以查不到。</li>
+<li><strong>Windows 為什麼有看到：</strong>Windows 的 researcher 多查了一輪「近幾天、摘要有 weights 和 LLM」的論文，再打開本文確認。</li>
+<li><strong>跳過較新的 2612.37502：</strong>DGX 的 researcher 有看到它，但認為 2612.36214 更切題，所以選了同一天較早的那篇。它有寫明這是自己的判斷。</li></ul>
+<p>兩台用的是同一份 researcher，當時也沒有規定要搜本文，所以主因是角色沒寫清楚。DGX 用較舊的模型可能也有影響，但這次的資料無法證明。</p>
+
 <h2>遇到的問題和處理</h2>
 <div class="scroll"><table><thead><tr><th class="w">問題</th><th class="l">屬於</th><th class="w">處理</th></tr></thead><tbody>
 <tr><td class="w">找「最新」時漏掉只在本文用詞的論文</td><td class="l">researcher</td><td class="w">已修：新工具會搜近幾天論文的本文。重跑時兩台都有使用，也都找到</td></tr>
@@ -97,7 +103,7 @@ p,li{max-width:70ch}a{color:inherit;text-underline-offset:3px}.mut{color:var(--m
 
 <h2>建議</h2>
 <ul><li>這種一個人就能做完的小題目，用單一 session 比較省。a2a 適合要分工、要有人驗收或要換模型的工作。</li>
-<li>DGX 的 Claude Code 更新到和 Windows 同版，之後比較才公平。</li>
+<li>測試後已把角色的 Claude 預設模型寫死成 5.6 版，兩台會用同一個模型。上面的數字都是修改前量的。</li>
 <li>兩台各做一次 agy 隔離登入。</li>
 <li>要下定論，每組至少再跑 3 次。</li></ul>
 

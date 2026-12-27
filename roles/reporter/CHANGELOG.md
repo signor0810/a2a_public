@@ -1,6 +1,7 @@
 # CHANGELOG
 
 ## v3 (2026-12-28)
+- `role.yaml`：Claude 的預設模型寫死成 `claude-sonnet-5-6`。只寫 `sonnet` 時，不同版本的 Claude Code 會對到不同模型（同一天 Windows 是 5.6、DGX 是 5.5）。
 - `LESSONS.md` 加兩條：「研究材料未提供」和「論文未提供」分開寫；要去識別時頁尾不放 run id 和本機路徑。根據 run `20261228-042951_agy-default_876e` 的退件和 retro。
 
 ## v2 (2026-12-26)

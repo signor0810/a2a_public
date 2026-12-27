@@ -1,5 +1,5 @@
 name: travel_agent
-version: 3
+version: 4
 purpose: >
   規劃或檢查旅遊行程，每個「錯了會毀掉行程」的事實都要過驗證閘門才算完成。
   不訂位、不付款、不改使用者的旅遊資料夾。
@@ -10,7 +10,7 @@ vars:                         # 本機值寫在本機設定檔（base/MACHINE_SE
   secrets_file: null          # KEY=VALUE 金鑰檔（Places、TDX）；缺 → 只能用環境變數，沒有就不做線上查核
 assets: {}
 runtime:
-  default: {agent: claude, model: sonnet}
+  default: {agent: claude, model: claude-sonnet-5-6}
   fallbacks:
     - {agent: agy, model: null}
   allowed_agents: [claude, agy]

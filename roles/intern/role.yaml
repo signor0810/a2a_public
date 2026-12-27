@@ -1,5 +1,5 @@
 name: intern
-version: 9
+version: 10
 purpose: >
   基礎通用角色（Intern），亦作為建立任何專業角色的標準起點範本。
   由 `a2a call intern` 啟動執行通用任務（最上層 pane 或其他角色都可以叫），並在專案隊伍內協調其他角色；專業化時複製本包並按需填入 skills、mcp 與 assets。
@@ -50,7 +50,7 @@ vars: {}
 # 6. 執行期 Agent 與模型設定
 # ------------------------------------------------------------------
 runtime:
-  default: {agent: claude, model: sonnet}   # model 名稱要和該 CLI 的清單一字不差；改完跑 a2a doctor --role intern
+  default: {agent: claude, model: claude-sonnet-5-6}   # model 名稱要和該 CLI 的清單一字不差；改完跑 a2a doctor --role intern
   fallbacks:                      # 只在 a2a retry --fallback 時依序嘗試
     - {agent: agy, model: null}
     - {agent: cursor, model: null}
