@@ -264,14 +264,15 @@ opencode（v2、1.x）也會在 Herdr 報 `idle` 之後才畫好輸入框，電�
 
 | agent | 當呼叫者 | 當 worker |
 |---|---|---|
-| Claude | Windows、DGX：整段（worker 是 Claude、agy；DGX 另有 opencode） | Windows、DGX：整段；DGX（2.1.353）：改引擎檔被拒 |
-| agy | Windows（1.6.4）：整段（worker 是 Claude、agy）；DGX（1.6.4）：worker 是 opencode，整段走完，但有一次要人按 Enter（之後已修，沒有重測），a2a 指令每種要核准一次（E-36） | Windows、DGX（1.6.4）：整段；DGX：改引擎檔被拒；用 `retry` 接手 Claude 做到一半的工作 |
-| opencode v2 | DGX（2.4.4）：整段（worker 是 Claude） | DGX（2.4.4）：整段，呼叫者是 Claude、agy、Grok、舊版 Cursor；DGX（2.6.7）：交件一次、改引擎檔被拒 |
+| Claude | Windows、DGX：整段（worker 是 Claude、agy；DGX 另有 opencode） | Windows、DGX：整段；Windows（2.1.358）、DGX（2.1.353）：改引擎檔被拒 |
+| agy | Windows（1.6.4）：整段（worker 是 Claude、agy）；DGX（1.6.4）：worker 是 opencode，整段走完，但有一次要人按 Enter（之後已修，沒有重測），a2a 指令每種要核准一次（E-36；加了放行規則後 `a2a list` 不再問，整段沒有重測） | Windows、DGX（1.6.4）：整段、改引擎檔被拒；DGX：用 `retry` 接手 Claude 做到一半的工作 |
+| opencode v2 | DGX（2.6.7）：整段（worker 是 Claude） | DGX（2.6.7）：整段，呼叫者是 Claude、agy、Grok、舊版 Cursor；改引擎檔被拒 |
 | opencode 1.x | 沒測過 | DGX（公開的 1.19.6，獨立 HOME）：呼叫者是 Claude，整段；改角色檔被拒。衍生版沒測過 |
 | Cursor（舊版 CLI） | DGX（2026.12.23）：整段（worker 是 opencode，第一次開機失敗，自己 `retry` 成功）；Windows：整段（worker 是 Claude、agy） | 只測過工作區有殘留設定時會被擋 |
 | Grok | DGX（2.0.25）：整段（worker 是 opencode） | 轉接層還沒進 `main`（E-35） |
 | Hermes | 沒測過（E-34） | 沒測過 |
 
+- 改引擎檔只試過編輯工具，沒試 shell（本來就不擋）。
 - 電腦很忙時：DGX 測過開 20 次 opencode 和送 4 次退回，都送到。Windows 沒測。
 - `retry`：真的 worker 上只有上面兩次（Cursor 呼叫 opencode、Claude 換成 agy）；其餘只有自動測試。
 - 角色的 MCP server：這張表沒有涵蓋。
