@@ -1,9 +1,16 @@
 # DEV — coach
 
-草稿，未登記到 `registry.yaml`，不能被 `a2a call`。改版照 [ROLE_EVOLUTION_SOP](../_sop/ROLE_EVOLUTION_SOP.md)。
+改版照 [ROLE_EVOLUTION_SOP](../_sop/ROLE_EVOLUTION_SOP.md)。
 
 ## 這個角色怎麼理解
-讀**一個**目標角色最近的 run，找出反覆卡住的地方，每輪交 0–3 個有證據的提案和一頁報告。只提案，不改任何角色包。做事方式在 [ROLE.md](ROLE.md)。
+讀**一個**目標角色最近的 run，找出反覆卡住的地方，每輪交 0–3 個有證據的提案和一頁報告。人勾選後，另開一個 run 修改角色包。做事方式在 [ROLE.md](ROLE.md)。
+
+```bash
+a2a call coach --file <任務檔>                               # 提案，角色包全部唯讀
+a2a call coach --var edit_role=reporter --file <任務檔>      # 修改 reporter；任務檔寫勾選的提案編號
+```
+
+`edit_role` 由引擎檢查，擋法見 [ENGINE_CONTRACT](../../base/ENGINE_CONTRACT.md) §6。改完看 `git diff`，由人 commit。
 
 ## 已有的功能
 
@@ -41,7 +48,7 @@ H1 reporter 缺 LibreOffice（tool）、H2 stock_data_collector v2 lesson、H3 �
 H4 reporter 台股漲跌配色（skill）。詳見下面「怎麼量化 coach 的能力」。
 
 ## 維護注意
-- 只有人改角色包；coach 的提案放在 coach 自己的工作區。改版要 `version` +1、寫 `CHANGELOG.md`。
+- worker 之中只有 coach 能改角色包，而且要人勾選過、用 `edit_role` 指定；提案放在 coach 自己的工作區。改版要 `version` +1、寫 `CHANGELOG.md`。
 - `tools/` 只依賴 Python 3.10+ 與 PyYAML，腳本內不寫死工作區路徑。
 - run 途中想要新 skill：寫在 run 的 `skills_draft/`，不改角色包。
 
@@ -93,7 +100,7 @@ S0 與 S4 的檢查是程式，計數不靠 LLM，所以 M1（Evidence Fidelity�
 
 ### 4. 還沒決定
 1. coach 的 runtime：目前 claude/opus。benchmark 的比對評審預設用 agy（不同家），coach 本身要不要也允許 agy，等 benchmark 跑過兩家再決定。
-2. 採納流程：目前由人類手動合併。`coach_review.jsonl` 由誰寫：建議由合併工具自動寫。
+2. 採納流程：人勾選，coach 在修改 run 裡改，人 commit。`coach_review.jsonl` 由誰寫：建議由合併工具自動寫。
 3. cross-role engine 視窗：要不要另開一種「coach 看全部角色、只產 engine 轉交單」的任務模式。
 
 
@@ -112,7 +119,7 @@ dr eggbot 是 Lauren Tan（@poteto）做的 Grok Bot，用來設計其他 bot �
 | `skorten/grokbot-os` 的 fleet-ops | 發現標 NEW／REPEAT／CHANGED／RESOLVED；資料不足寫「無法判斷」，不寫「沒問題」；改完讀回比對 | 提案 `status` 欄位；`too_new_to_judge` 清單 |
 | pstack（`PickleBoxer/pstack`）原則 | Subtract Before You Add、Prove It Works、Build the Lever、Explain the Number、Encode Lessons in Structure | 刪除優先；coach 先自己測工具提案；排除假警報；能用腳本擋的不寫成規則 |
 
-不借用：eggbot 會直接建立 bot（coach 不改角色包）；「語氣」一段（a2a 的 worker 不直接面對使用者）；Grok Bot 平台專用的審核卡片與排程設定。
+不借用：eggbot 會直接建立 bot（coach 不建立角色，改角色包要先有人勾選）；「語氣」一段（a2a 的 worker 不直接面對使用者）；Grok Bot 平台專用的審核卡片與排程設定。
 
 ## 怎麼量化 coach 的能力
 

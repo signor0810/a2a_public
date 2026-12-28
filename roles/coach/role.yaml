@@ -1,11 +1,12 @@
 name: coach
-version: 5                      # 草稿：尚未登記到 registry.yaml，不能被呼叫
-status: draft
+version: 6
 purpose: >
   讀某個角色的工作區 trace，找出反覆卡住、繞路的地方，每輪交 0–3 個有證據的改進提案和一頁報告
-  （可以交 NO_ACTION）；替每個角色維護固定考題，用「過幾題」說明進步。自己不改任何角色包。
-can_call: [runner]              # 目標角色 evals ≥ 5 個時，用來重跑新舊版本比較
+  （可以交 NO_ACTION）；替每個角色維護固定考題，用「過幾題」說明進步。
+  人勾選提案後，可以另開一個 run 把勾選的項目改進那一個角色包；它是唯一能改 roles/ 的 worker。
+can_call: []                    # 單向 worker；重跑比較由人用 `a2a call --candidate` 開
 vars:
+  edit_role: null               # 這次要改的角色。只能由人在 call 時用 --var edit_role=<角色> 給；沒給就全部唯讀
   state_dir: null               # 在本機設定檔的 role_vars.coach.state_dir 填路徑；每個角色的考題、上一輪狀態、被退回的提案
 runtime:
   default: {agent: claude, model: claude-opus-5-6}

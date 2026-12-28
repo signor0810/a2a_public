@@ -190,11 +190,11 @@ class OpenCodeAdapter(AgentAdapter):
             return super()._apply_asset_deny(cwd, assets)
         self._deny_v1(cwd, [a["path"] for a in (assets or {}).values() if not a.get("write") and not a.get("unresolved")])
 
-    def _apply_pkg_deny(self, cwd, assets):
+    def _apply_pkg_deny(self, cwd, assets, edits=None):
         if not self.v1():
-            return super()._apply_pkg_deny(cwd, assets)
+            return super()._apply_pkg_deny(cwd, assets, edits)
         writable = [a["path"] for a in (assets or {}).values() if a.get("write") and not a.get("unresolved")]
-        self._deny_v1(cwd, *pkg_deny_paths(writable, cwd))
+        self._deny_v1(cwd, *pkg_deny_paths(writable, cwd, edits))
 
     def prepare_session(self, cwd):
         sc = self.cfg().get("session") or {}

@@ -1,7 +1,7 @@
 # 角色改版（enhance）
 
 用 run 的證據把角色改好。下文 `a2a` = `python base/bin/a2a.py`，`<pkg>` = `roles/<角色>`。
-現在由人開 session 照做；`coach` 成熟後接手 §2–§4 的「收集與提案」，同意與合併仍由人。
+可以由人開 session 照做，也可以交給 `coach`：它做 §2–§4，人勾選後再用 `--var edit_role=<角色>` 叫它做 §5（[coach/DEV.md](../coach/DEV.md)）。同意、commit、`decide` 都由人。
 
 ## 1. 什麼時候改版
 - 同一個問題又出現、退件、需要人介入。

@@ -126,9 +126,12 @@
 ## 6. 角色包保護（`adapters/__init__.py`、`protocol.py`）
 
 - deny 規則：整個角色資料夾（`roles_root`）和其他位置的角色包禁寫，包含 worker 新增的檔案和新角色；`assets/` 只有宣告 `write: true` 的可寫。
-- 角色有可寫資產、或工作區放在角色資料夾裡時，規則改成逐項列出開 run 時已有的檔案，旁邊**新增**的檔案擋不到（Hermes 例外，它的檢查腳本認得例外清單）。
+- 例外只有一個：角色 `coach` 用 `a2a call coach --var edit_role=<角色>` 開的 run，可以改那一個角色包（`assets/` 除外）。其他角色宣告同名的 var 沒有作用。
+  - 只有最上層 pane 能給；worker、候選版試跑、沒登記的角色、寫在設定檔或 `role.yaml` 的值都會被拒。
+  - 角色名稱記在 `base/state/frozen/runs/` 的 `edits`，`retry` 也讀那裡；改 `meta.json` 不能換成別的角色。
+- 角色有可寫資產、是 `coach` 的修改 run、或工作區放在角色資料夾裡時，規則改成逐項列出開 run 時已有的檔案，旁邊**新增**的檔案擋不到（Hermes 例外，它的檢查腳本認得例外清單）。
 - 角色包在 run 執行中可以改、可以 commit：run 用開 run 時凍結的那份（§5），不受影響，引擎也不還原任何修改。
-- 引擎資料夾（`base/`）禁止用編輯工具寫（`engine_deny_paths`）；shell 不擋，因為 worker 要從那裡執行 a2a。工作區放在 `base/` 裡時，那個 run、它的工作區和 `workspace_fallback` 除外，其餘逐項禁寫；這時 `base/` 最上層新增的檔案擋不到。
+- 引擎資料夾（`base/`）禁止用編輯工具寫；shell 不擋，因為 worker 要從那裡執行 a2a。工作區放在 `base/` 裡時，那個 run、它的工作區和 `workspace_fallback` 除外，其餘逐項禁寫；這時 `base/` 最上層新增的檔案擋不到。
 - 唯讀資產用指紋監看，改了只能警報。用到同一份資產的每個 run 都會通知自己的呼叫者。
 
 ## 7. 隔離：worker 看得到什麼

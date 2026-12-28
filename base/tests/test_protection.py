@@ -280,3 +280,74 @@ def test_record_that_points_outside_is_ignored(a2a, proj, tmp_path):
     f.write_text(json.dumps(rec), encoding="utf-8")
     assert a2a.run("team", "remove", "--dir", proj, ok=False).returncode == 2
     assert victim.is_file()
+
+
+# ---------------------------------------------------------------- only coach may change a role package
+EDITS = ("import sys; from pathlib import Path; from a2a_lib import frozen; from a2a_lib.adapters import pkg_deny_paths; "
+         "e = frozen.edits_of(Path(sys.argv[1])); w, s = pkg_deny_paths(cwd=Path(sys.argv[1]), edits=e); "
+         "print('\\n'.join(['w ' + p.as_posix() for p in w] + ['s ' + p.as_posix() for p in s]))")
+
+
+def rules_of(a2a, run):
+    lines = a2a.python(EDITS, run).splitlines()
+    return [[Path(x[2:]) for x in lines if x[0] == k] for k in "ws"]
+
+
+def test_coach_may_change_the_named_role_only(a2a):
+    run = a2a.call("coach", "--var", "edit_role=reporter")
+    roles = a2a.repo / "roles"
+    write, shell = rules_of(a2a, run)
+    for p in ("ROLE.md", "role.yaml", "skills/new/SKILL.md"):
+        assert not covers(write, roles / "reporter" / p), p
+        assert not covers(shell, roles / "reporter" / p), p
+    for p in ("reporter/assets/db", "intern/ROLE.md", "intern/new.md", "coach/ROLE.md", "DEV.md"):
+        assert covers(write, roles / p), p
+    assert covers(shell, roles / "intern" / "ROLE.md")
+    assert covers(write, a2a.repo / "base" / "a2a.config.yaml")
+
+
+def test_coach_without_it_may_change_nothing(a2a):
+    write, shell = rules_of(a2a, a2a.call("coach"))
+    assert covers(write, a2a.repo / "roles" / "reporter" / "new.md")
+    assert covers(shell, a2a.repo / "roles" / "reporter" / "ROLE.md")
+
+
+def test_a_worker_cannot_open_another_role_by_its_own_meta(a2a):
+    run = a2a.call("coach", "--var", "edit_role=reporter")
+    a2a.set_meta(run, vars={"edit_role": {"value": "intern", "source": "call"}}, role="intern")
+    assert covers(rules_of(a2a, run)[0], a2a.repo / "roles" / "intern" / "ROLE.md")
+
+
+def test_another_role_gets_nothing_from_the_same_var(a2a):
+    f = a2a.repo / "roles" / "intern" / "role.yaml"
+    f.write_text(f.read_text(encoding="utf-8").replace("vars: {}", "vars: {edit_role: null}"), encoding="utf-8")
+    run = a2a.call("intern", "--var", "edit_role=reporter")
+    assert covers(rules_of(a2a, run)[0], a2a.repo / "roles" / "reporter" / "ROLE.md")
+
+
+def test_edit_role_that_is_refused(a2a, tmp_path):
+    def refused(*args, words):
+        p = a2a.call("coach", *args, ok=False)
+        assert not isinstance(p, Path) and p.returncode == 2 and words in p.stderr, p
+    refused("--var", "edit_role=nobody", words="not registered")
+    refused("--var", "edit_role=reporter", "--from-run", a2a.call("intern"), words="top-level pane")
+    copy = tmp_path / "copy"
+    shutil.copytree(a2a.repo / "roles" / "coach", copy)
+    p = a2a.run("call", "coach", "--no-launch", "--text", "t", "--candidate", copy, "--var", "edit_role=reporter", ok=False)
+    assert p.returncode == 2 and "--candidate" in p.stderr
+    f = a2a.repo / "roles" / "coach" / "role.yaml"
+    f.write_text(f.read_text(encoding="utf-8").replace("edit_role: null", "edit_role: reporter"), encoding="utf-8")
+    refused(words="on the call itself")
+
+
+@pytest.mark.parametrize("agent, file", [("claude", ".a2a/claude_settings.json"), ("agy", ".a2a/agy_settings.json"),
+                                         ("opencode", "opencode.json")])
+def test_the_open_package_reaches_the_agent(a2a, tmp_path, agent, file):
+    run = tmp_path / "run"
+    run.mkdir()
+    a2a.python("import sys; from pathlib import Path; from a2a_lib.adapters import get_adapter; from a2a_lib.store import role_pkg; "
+               "get_adapter(sys.argv[1]).prepare_workspace(Path(sys.argv[2]), role_pkg('coach'), {}, {}, {}, 'auto', model='m', "
+               "env={}, edits=role_pkg('reporter'))", agent, run)
+    text = (run / file).read_text(encoding="utf-8")
+    assert "roles/reporter/assets" in text and "roles/reporter/ROLE.md" not in text and "roles/reporter/**" not in text
+    assert "roles/intern/**" in text

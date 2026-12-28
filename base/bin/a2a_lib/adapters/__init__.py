@@ -52,19 +52,23 @@ def _around(root, keep):
     return around(root)
 
 
-def protected(writable=(), cwd=None):
+def protected(writable=(), cwd=None, edits=None):
     """(folders a worker may not write to with its edit tools, folders inside them that stay writable).
     Protected: the roles folder, role packages elsewhere, the roles that running runs started from, the engine
-    folder (for the edit tools only: a worker runs a2a from there)."""
+    folder (for the edit tools only: a worker runs a2a from there).
+    edits: the one package this run may change (frozen.edits_of); its assets/ stay protected."""
     FROZEN.mkdir(parents=True, exist_ok=True)
     rr = roles_root().resolve()
     roots = ([rr] if rr.is_dir() else []) + [p for p in _role_pkg_dirs() if rr not in p.parents] + [FROZEN, ROOT.resolve()]
+    if edits:
+        edits = Path(edits).resolve()
+        roots = [r for r in roots if r != edits] + [edits / ASSETS_DIR]
     # where runs live: this worker's own run and workspace, and the folder that holds all workspaces
     runs = [CFG["workspace_fallback"], *((cwd, Path(cwd).parent) if cwd else ())]
-    return roots, [Path(str(k)).expanduser().resolve() for k in (*writable, *runs)]
+    return roots, [Path(str(k)).expanduser().resolve() for k in (*writable, *runs, *([edits] if edits else ()))]
 
 
-def pkg_deny_paths(writable=(), cwd=None):
+def pkg_deny_paths(writable=(), cwd=None, edits=None):
     """(write rules, shell rules) as concrete paths.
 
     Write rules name whole folders, so that new files are covered too. Only around a writable asset or a workspace
@@ -72,9 +76,10 @@ def pkg_deny_paths(writable=(), cwd=None):
     Shell rules: every top-level entry of every package except assets/, so tools and databases in assets/ stay
     usable from the shell (read-only assets are still guarded by their fingerprint and write rules). A blanket
     rule on the whole roles folder blocked them (stock facts_tool)."""
-    roots, keep = protected(writable, cwd)
+    roots, keep = protected(writable, cwd, edits)
     write = [x for r in roots for x in ([r] if r == FROZEN else _around(r, keep))]
-    shell = [c for pkg in _role_pkg_dirs() for c in sorted(pkg.iterdir()) if c.name != ASSETS_DIR]
+    open_pkg = Path(edits).resolve() if edits else None
+    shell = [c for pkg in _role_pkg_dirs() if pkg != open_pkg for c in sorted(pkg.iterdir()) if c.name != ASSETS_DIR]
     return write, shell + [FROZEN]
 
 
@@ -265,13 +270,13 @@ class AgentAdapter:
                 items.append(json.loads(fill(tmpl, _deny_subs(pat))))
         self._add_deny(cwd, spec["file"], spec["key"], items)
 
-    def _apply_pkg_deny(self, cwd, assets):
+    def _apply_pkg_deny(self, cwd, assets, edits=None):
         """Role packages are read-only while a run works (§17); see pkg_deny_paths."""
         spec = self.cfg().get("pkg_deny")
         if not spec:
             return
         writable = [a["path"] for a in (assets or {}).values() if a.get("write") and not a.get("unresolved")]
-        write, shell = pkg_deny_paths(writable, cwd)
+        write, shell = pkg_deny_paths(writable, cwd, edits)
         items = []
         for p in write:
             for tmpl in spec.get("write_items") or []:
@@ -283,14 +288,14 @@ class AgentAdapter:
                 items.append(json.loads(fill(tmpl, _deny_subs(p.as_posix()))))
         self._add_deny(cwd, spec["file"], spec["key"], items)
 
-    def prepare_workspace(self, cwd, role_snap, mcp, ro_assets, vars_cfg, perm, model=None, engine_skills=None, env=None):
-        """env: what isolation() returned for this run."""
+    def prepare_workspace(self, cwd, role_snap, mcp, ro_assets, vars_cfg, perm, model=None, engine_skills=None, env=None, edits=None):
+        """env: what isolation() returned for this run. edits: the role package this run may change."""
         skills = self.sync_native_skills(role_snap, cwd, engine_skills)
         sub = self._substitutions(cwd, model, perm)
         self._write_session_files(cwd, sub)
         mcp_arg = self._write_mcp(cwd, mcp or {})
         self._apply_asset_deny(cwd, ro_assets)
-        self._apply_pkg_deny(cwd, ro_assets)
+        self._apply_pkg_deny(cwd, ro_assets, edits)
         return {
             "cwd": Path(cwd),
             "skills": skills,

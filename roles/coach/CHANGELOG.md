@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## v6 (2026-12-29)
+- 登記到 `registry.yaml`，可以呼叫了。
+- 新增「修改 run」：人勾選提案後，用 `--var edit_role=<角色>` 開 run，coach 只能改那一個角色包（使用者決定：worker 之中只有 coach 能改 `roles/`）。沒給 `edit_role` 時仍然全部唯讀。
+- `can_call` 改成 `[]`：原本指向已經不存在的 `runner`。
+
 ## v5 (2026-12-28)
 - `role.yaml`：Claude 的預設模型寫死成 `claude-opus-5-6`。只寫 `opus` 時，不同版本的 Claude Code 會對到不同模型（同一天 Windows 是 5.6、DGX 是 5.5）。
 

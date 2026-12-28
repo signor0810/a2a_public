@@ -27,6 +27,7 @@ PKGS = FROZEN / "pkg"
 RECORDS = FROZEN / "runs"
 TMP = FROZEN / "tmp"
 TMP_MAX_AGE_S = 86400           # far longer than any copy or verify takes
+ROLE_EDITOR = "coach"         # the only role whose runs may change a role package, see edits_of()
 ENGINE_SKILL_NAMES = ("a2a",)  # provided by the engine (base/skills/); a role's own copy is left out
 
 
@@ -92,9 +93,9 @@ def _read(f):
         return None
 
 
-def freeze(run, role, candidate=None):
+def freeze(run, role, candidate=None, edits=None):
     """Keep the registered package of `role` (or the candidate copy) for `run`. Works for uncommitted changes and
-    without git."""
+    without git. edits: name of the role whose package this run may change."""
     PKGS.mkdir(parents=True, exist_ok=True)
     RECORDS.mkdir(parents=True, exist_ok=True)
     with tmp_dir() as d:
@@ -104,6 +105,8 @@ def freeze(run, role, candidate=None):
         rec = {"run": Path(run).resolve().as_posix(), "role": role, "hash": digest, "taken": now(), **pkg_info(role, candidate)}
         if candidate:
             rec["candidate"] = Path(candidate).as_posix()
+        if edits:
+            rec["edits"] = edits
         with locked(FROZEN / "index", timeout=30.0, stale=60.0):
             dest = pkg_dir(digest)
             if dest.exists() and tree_hash(dest) != digest:
@@ -118,6 +121,13 @@ def candidate_of(run, meta=None):
     """The folder of the candidate copy this run tries out, or None. meta.json only counts without a record."""
     rec = _read(_record_file(run))
     return (rec if rec else meta or {}).get("candidate")
+
+
+def edits_of(run):
+    """The role package this run may change, or None. Read from the record, which a worker cannot write; its
+    meta.json can be changed by the worker itself."""
+    rec = _read(_record_file(run)) or {}
+    return role_pkg(rec["edits"]).resolve() if rec.get("edits") and rec["role"] == ROLE_EDITOR else None
 
 
 def candidate_dirs():

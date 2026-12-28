@@ -95,6 +95,7 @@
 | 記下每項設定的來源 | `meta.json` 的 `settings`、`attempts[].chosen_by`（ENGINE_CONTRACT §4） | 5.8.0 | E-27 |
 | 交件通知附上結案指令 | ENGINE_CONTRACT §9 | 5.8.0 | E-29 |
 | 支援 Hermes | 呼叫者和 worker；每個 attempt 一個 profile（ENGINE_CONTRACT §7～§9、§13） | 5.9.0 | E-34 |
+| 只有 coach 能改角色包 | `call coach --var edit_role=<角色>`，一次一個（ENGINE_CONTRACT §6） | 5.10.0 | coach-3 |
 
 ## 怎麼測試
 

@@ -22,12 +22,12 @@ from a2a_lib.herdr import (
     PANE_ENV, agent_gone, agent_info, agent_state, herdr, live_panes, notify, ring, screen,
 )
 from a2a_lib.store import (
-    ACTIVE, CFG, LOCAL_CONFIG, REPLY_STATUS, ROOT, TOOL, active_cache_age_s, active_run_paths, active_runs_add,
+    ACTIVE, ASSETS_DIR, CFG, LOCAL_CONFIG, REPLY_STATUS, ROOT, TOOL, active_cache_age_s, active_run_paths, active_runs_add,
     active_runs_remove, add_message_locked, all_runs, append_ws_index, asset_fingerprint,
     atomic_write_text, body_from, clear_pane_run, die, find_team, index_add, init_meta, journal,
     last_activity, list_notify_projects, load_meta, load_team, locked, my_run, now, parse_front_matter,
     candidate_ws, config_source, master_tool, parse_var_args, read_events, read_index, read_master_pane, record_master_pane,
-    register_notify_project, reindex_active_runs, resolve_role_vars, resolve_run, role_cfg, run_assets, engine_skills,
+    register_notify_project, registry, reindex_active_runs, resolve_role_vars, resolve_run, role_cfg, run_assets, engine_skills,
     role_mcp, role_model, role_pkg, role_ws, run_label, scan_ancestors, set_log_run, update_meta,
     write_events,
 )
@@ -261,6 +261,9 @@ def write_boot(run, meta, skills, skill_dirs):
         f"- 你可以呼叫：{can_call_desc}",
         "",
     ]
+    edits = frozen.edits_of(run)
+    if edits:
+        lines += [f"- 這次可以改的角色包：`{edits.as_posix()}`（不含 `{ASSETS_DIR}/`）。`roles/` 的其他檔案都唯讀。", ""]
     if prev:
         lines += [
             "## 這是第 %d 次 attempt，前面的 attempt 失敗了" % len(meta["attempts"]),
@@ -352,7 +355,8 @@ def launch(run, meta, agent_key, model, direction, chosen_by="call"):
             return False, msg
         sid = adapter.prepare_session(cwd)
         eng = engine_skills(yaml.safe_load((snap / "role.yaml").read_text(encoding="utf-8")))
-        ctx = adapter.prepare_workspace(cwd, snap, mcp, assets, CFG.get("vars") or {}, perm, model=model, engine_skills=eng, env=extra_env)
+        ctx = adapter.prepare_workspace(cwd, snap, mcp, assets, CFG.get("vars") or {}, perm, model=model, engine_skills=eng, env=extra_env,
+                                        edits=frozen.edits_of(run))
     except OSError as e:
         meta.update(update_meta(run, lambda m: m.update({"status": "launch_failed"})))
         journal(run, f"[a2a] 準備執行工作目錄失敗：{e}")
@@ -496,6 +500,23 @@ def _candidate(a, parent):
     return pkg
 
 
+def _role_to_edit(a, role_vars, parent, candidate):
+    """The role named with `--var edit_role=<role>` on a call of the role editor, checked; None otherwise."""
+    v = role_vars.get("edit_role") or {}
+    if a.role != frozen.ROLE_EDITOR or not v.get("value"):
+        return None
+    if v["source"] != "call":
+        die("edit_role may only be given with --var on the call itself, not in a config or role.yaml", 2)
+    if parent:      # opening a role package is a person's decision
+        die("--var edit_role is only for the top-level pane, not for a worker", 2)
+    if candidate:
+        die("--var edit_role cannot be used with --candidate: a trial must not change registered roles", 2)
+    name = str(v["value"])
+    if name not in (registry().get("roles") or {}):
+        die(f"--var edit_role: role '{name}' is not registered", 2)
+    return name
+
+
 def cmd_call(a):
     a.role = a.role.lower()  # role names are lowercase; accept `a2a call NewsCollecter`
     parent = my_run(a)
@@ -566,6 +587,7 @@ def cmd_call(a):
     # Validate vars & task body BEFORE creating any run directory
     call_overrides = parse_var_args(getattr(a, "var", None) or [])
     resolved_vars, _ = resolve_role_vars(a.role, rc, call_overrides=call_overrides, strict=True)
+    edits = _role_to_edit(a, resolved_vars, parent, candidate)
     task = body_from(a)
     if not parent and team_path:
         record_master_pane(Path(team_path).parent)
@@ -585,7 +607,7 @@ def cmd_call(a):
             break
     (run / "work").mkdir(parents=True)
     try:
-        role_ver = frozen.freeze(run, a.role, candidate)["version"]
+        role_ver = frozen.freeze(run, a.role, candidate, edits)["version"]
     except (OSError, TimeoutError) as e:
         shutil.rmtree(run, ignore_errors=True)
         die(f"cannot keep a copy of role '{a.role}' for this run: {e}", 2)

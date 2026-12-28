@@ -199,11 +199,11 @@ class HermesAdapter(AgentAdapter):
         }, allow_unicode=True))
         return ctx
 
-    def _apply_pkg_deny(self, cwd, assets):
+    def _apply_pkg_deny(self, cwd, assets, edits=None):
         """The guard knows exceptions, so whole folders are named; new files are covered next to a writable asset too."""
         writable = [a["path"] for a in (assets or {}).values() if a.get("write") and not a.get("unresolved")]
-        roots, keep = protected(writable, cwd)
-        rules = {"write": roots, "keep": keep, "shell": pkg_deny_paths(writable, cwd)[1]}
+        roots, keep = protected(writable, cwd, edits)
+        rules = {"write": roots, "keep": keep, "shell": pkg_deny_paths(writable, cwd, edits)[1]}
         self._add_deny(cwd, ".a2a/hermes.json", "deny", [{"for": k, "path": p.as_posix()} for k, ps in rules.items() for p in ps])
 
     def _format_mcp_servers(self, servers):
