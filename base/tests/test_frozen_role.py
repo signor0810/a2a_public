@@ -3,6 +3,8 @@ import json
 import os
 import shutil
 import subprocess
+import tempfile
+import time
 from pathlib import Path
 
 import pytest
@@ -136,7 +138,7 @@ def test_runs_share_one_copy_until_the_last_is_pruned(fx):
         a, b = call(fx, a2a), call(fx, a2a)
         (fx.roles_root / "runner" / "ROLE.md").write_text("# new\n", encoding="utf-8")
         c = call(fx, a2a)
-        shared = json.loads(next(f for f in records(fx) if json.loads(f.read_text())["run"] == a.as_posix()).read_text())["hash"]
+        shared = json.loads(next(f for f in records(fx) if json.loads(f.read_text())["run"] == a.as_posix()).read_text())["hash"][:32]
         assert len(frozen_dirs(fx)) == 2 and len(records(fx)) == 3
 
         def close_and_prune(run):
@@ -273,6 +275,48 @@ def test_check_that_writes_next_to_itself_does_not_spoil_the_copy(fx):
     with fx.activate() as a2a:
         run = call(fx, a2a)
         assert [verify(fx, a2a, run)[0] for _ in range(2)] == [0, 0]
+
+
+def test_verify_leaves_nothing_behind_and_stays_in_state(fx, tmp_path, monkeypatch):
+    """The system temp folder may be on a drive the user does not want written to."""
+    pkg = fx.roles_root / "runner"
+    add_check(pkg, "one")
+    (pkg / "tools" / "one.py").write_text(
+        "import pathlib, sys\npathlib.Path(sys.argv[1], 'where').write_text(pathlib.Path(__file__).as_posix(), encoding='utf-8')\n",
+        encoding="utf-8")
+    system_tmp = tmp_path / "system_tmp"
+    system_tmp.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(system_tmp))
+    for k in ("TMPDIR", "TEMP", "TMP"):
+        monkeypatch.setenv(k, str(system_tmp))
+    with fx.activate() as a2a:
+        run = call(fx, a2a)
+        assert verify(fx, a2a, run)[0] == 0
+    frozen_tmp = fx.root / "state" / "frozen" / "tmp"
+    assert (run / "work" / "where").read_text(encoding="utf-8").startswith(frozen_tmp.as_posix() + "/")
+    assert list(system_tmp.iterdir()) == [] and list(frozen_tmp.iterdir()) == []
+
+
+def test_prune_removes_only_forgotten_temporary_copies(fx):
+    with fx.activate() as a2a:
+        call(fx, a2a)
+        tmp = fx.root / "state" / "frozen" / "tmp"
+        for name in ("old", "in_use"):
+            (tmp / name / "role").mkdir(parents=True)
+        two_days_ago = time.time() - 2 * 86400
+        os.utime(tmp / "in_use" / "role", (two_days_ago, two_days_ago))     # a copied role folder keeps its old date
+        os.utime(tmp / "old", (two_days_ago, two_days_ago))
+        fx.run_cli(a2a, ["prune", "--days", "30"])
+        assert (tmp / "old").exists()                       # a dry run deletes nothing
+        fx.run_cli(a2a, ["prune", "--days", "30", "--yes"])
+    assert [p.name for p in tmp.iterdir()] == ["in_use"]
+
+
+def test_folder_name_is_short_and_the_whole_hash_is_kept(fx):
+    with fx.activate() as a2a:
+        call(fx, a2a)
+    rec = json.loads(records(fx)[0].read_text(encoding="utf-8"))
+    assert len(rec["hash"]) == 64 and frozen_dirs(fx) == [rec["hash"][:32]]
 
 
 def test_old_run_is_verified_with_the_current_role_and_warns(fx):

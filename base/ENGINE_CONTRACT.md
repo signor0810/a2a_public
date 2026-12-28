@@ -97,12 +97,12 @@
 
 `call` 開 run 時把角色複製一份（略過的東西和快照相同），未 commit 或沒有 git 的角色也一樣。之後改角色不影響這個 run。
 
-- 內容放 `base/state/frozen/pkg/<內容雜湊>/`，相同內容的 run 共用一份；哪個 run 用哪一份記在 `base/state/frozen/runs/`，由 run 的路徑推算，不看 worker 改得到的 `meta.json`。
+- 內容放 `base/state/frozen/pkg/<內容雜湊前 32 字>/`（紀錄裡存完整雜湊），相同內容的 run 共用一份；哪個 run 用哪一份記在 `base/state/frozen/runs/`，由 run 的路徑推算，不看 worker 改得到的 `meta.json`。
 - 從凍結版讀：`<run>/role/` 快照（每次啟動都重新複製）、`allowed_agents`、`fallbacks`、`can_call`、MCP、`max_feedback_rounds`、`idle_alert_min`。
-- `verify:` 的清單和腳本也從凍結版讀，而且角色是誰看凍結紀錄，不看 `meta.json`：worker 改 `<run>/role/` 或 `meta.json` 的角色名稱都沒有作用。驗收前先重算雜湊，再複製到暫存資料夾執行；用了哪一版記在 `verify.json` 的 `role` 和 `meta.json` 的 `verify`。
+- `verify:` 的清單和腳本也從凍結版讀，而且角色是誰看凍結紀錄，不看 `meta.json`：worker 改 `<run>/role/` 或 `meta.json` 的角色名稱都沒有作用。驗收前先重算雜湊，再複製到 `base/state/frozen/tmp/` 執行，用完刪除（不用系統的暫存資料夾）；用了哪一版記在 `verify.json` 的 `role` 和 `meta.json` 的 `verify`。
 - 不凍結：`assets/`（路徑仍指向正式角色包，`retry` 用到的是現在的內容）、本機設定檔。`vars` 在開 run 時就解析好，記在 `meta.json`。
 - 凍結版不見或內容和紀錄的雜湊不符：`retry` 和驗收都拒絕並說明原因（自己檢查過可以 `close --no-verify`）。5.3.0 以前的 run 沒有凍結版：`retry` 和驗收用角色現在的內容並警告。
-- `prune --yes` 刪 run 時一起清；手動刪掉的 run 在下次 `prune --yes` 清。還有 run 在用的那份會留著。
+- `prune --yes` 刪 run 時一起清；手動刪掉的 run 在下次 `prune --yes` 清。還有 run 在用的那份會留著。中斷後留在 `tmp/` 的複本，超過一天才清。
 - worker 的 deny 規則包含 `base/state/frozen/`。**擋一般修改，不擋刻意繞過**：worker 和引擎是同一個系統帳號，而且 opencode、cursor 的規則不管 shell。
 
 ## 6. 角色包保護（`adapters/__init__.py`、`protocol.py`）

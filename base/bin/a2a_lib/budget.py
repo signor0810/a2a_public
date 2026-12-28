@@ -9,7 +9,6 @@ import shlex
 import shutil
 import subprocess
 import sys
-import tempfile
 import time
 from datetime import datetime
 from pathlib import Path
@@ -299,15 +298,12 @@ def run_verify(run, timeout=600):
     else:
         # From a private copy, hashed after copying: what is checked is what runs, and a check that writes next
         # to itself cannot spoil the copy other runs share.
-        tmp = Path(tempfile.mkdtemp(prefix="a2a_verify_")).resolve()
-        try:
-            pkg = tmp / "role"
+        with frozen.tmp_dir() as tmp:
+            pkg = tmp.resolve() / "role"
             shutil.copytree(src, pkg)
             if frozen.tree_hash(pkg) != which["hash"]:
                 die(f"verify: the frozen role of this run was changed after the run started: {src.as_posix()}", 2)
             results = _run_specs(run, pkg, timeout)
-        finally:
-            shutil.rmtree(tmp, ignore_errors=True)
     rec = {"ts": now(), "ok": all(r["ok"] for r in results), "role_pkg": src.as_posix(), "role": which, "results": results}
     (run / "verify.json").write_text(json.dumps(rec, ensure_ascii=False, indent=2), encoding="utf-8")
     return rec

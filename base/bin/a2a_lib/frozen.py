@@ -1,16 +1,19 @@
 """Frozen role: the role package as it was when `a2a call` started the run.
 
-state/frozen/pkg/<content hash>/   one copy per distinct content, shared by every run that started from it
+state/frozen/pkg/<start of the content hash>/   one copy per distinct content, shared by every run that started from it
+state/frozen/tmp/<random>/         copies being made or verified with; `a2a prune --yes` removes forgotten ones
 state/frozen/runs/<run key>.json   which copy a run uses, and its version
 
 The record is found from the run's path, never from meta.json: a worker can write its own run folder.
 Workers get deny rules for this folder. That stops ordinary edits, not a deliberate way around them (a worker
 runs as the same user), so the content hash is checked again before a copy is used to retry or verify.
 """
+import contextlib
 import hashlib
 import json
 import os
 import shutil
+import time
 from pathlib import Path
 
 import yaml
@@ -22,6 +25,8 @@ from a2a_lib.store import (
 FROZEN = STATE / "frozen"
 PKGS = FROZEN / "pkg"
 RECORDS = FROZEN / "runs"
+TMP = FROZEN / "tmp"
+TMP_MAX_AGE_S = 86400           # far longer than any copy or verify takes
 ENGINE_SKILL_NAMES = ("a2a",)  # provided by the engine (base/skills/); a role's own copy is left out
 
 
@@ -53,6 +58,22 @@ def tree_hash(folder):
     return h.hexdigest()
 
 
+def pkg_dir(digest):
+    """A short folder name (Windows paths end at 260 characters); the record keeps the whole hash to compare."""
+    return PKGS / digest[:32]
+
+
+@contextlib.contextmanager
+def tmp_dir():
+    """A private folder next to the frozen roles: on the drive the user chose for a2a, and denied to workers."""
+    d = TMP / os.urandom(4).hex()
+    d.mkdir(parents=True)
+    try:
+        yield d
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def _record_file(run):
     key = os.path.normcase(str(Path(run).resolve()))
     return RECORDS / (hashlib.sha256(key.encode("utf-8", "surrogateescape")).hexdigest()[:32] + ".json")
@@ -70,20 +91,18 @@ def freeze(run, role):
     """Keep the registered package of `role` for `run`. Works for uncommitted changes and without git."""
     PKGS.mkdir(parents=True, exist_ok=True)
     RECORDS.mkdir(parents=True, exist_ok=True)
-    tmp = PKGS / f".tmp-{os.urandom(6).hex()}"
-    try:
+    with tmp_dir() as d:
+        tmp = d / "role"        # not d itself: copying a folder also copies its age, and cleanup() goes by age
         copy_pkg(role_pkg(role), tmp)
         digest = tree_hash(tmp)
         rec = {"run": Path(run).resolve().as_posix(), "role": role, "hash": digest, "taken": now(), **pkg_info(role)}
         with locked(FROZEN / "index", timeout=30.0, stale=60.0):
-            dest = PKGS / digest
+            dest = pkg_dir(digest)
             if dest.exists() and tree_hash(dest) != digest:
                 shutil.rmtree(dest)             # someone changed the shared copy: put the right content back
             if not dest.exists():
                 os.replace(tmp, dest)
             atomic_write_json(_record_file(run), rec)
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
     return rec
 
 
@@ -95,7 +114,7 @@ def lookup(run, meta=None, check=True):
         if (meta or load_meta(run)).get("role_frozen"):
             return None, None, "the frozen role of this run is missing from base/state/frozen/"
         return None, None, None
-    folder = PKGS / rec["hash"]
+    folder = pkg_dir(rec["hash"])
     if not folder.is_dir():
         return None, rec, f"the frozen role of this run is gone: {folder.as_posix()}"
     if check and tree_hash(folder) != rec["hash"]:
@@ -117,6 +136,10 @@ def cleanup():
     if not FROZEN.is_dir():
         return 0
     removed = 0
+    for d in TMP.iterdir() if TMP.is_dir() else []:         # left behind by an interrupted call or verify
+        with contextlib.suppress(OSError):
+            if time.time() - d.stat().st_mtime > TMP_MAX_AGE_S:
+                shutil.rmtree(d, ignore_errors=True)
     with locked(FROZEN / "index", timeout=30.0, stale=60.0):
         used = set()
         for f in RECORDS.glob("*.json"):
@@ -127,9 +150,9 @@ def cleanup():
             if run.parent.is_dir() and not run.exists():
                 f.unlink(missing_ok=True)
             else:
-                used.add(rec["hash"])
+                used.add(pkg_dir(rec["hash"]).name)
         for d in PKGS.iterdir() if PKGS.is_dir() else []:
-            if d.is_dir() and not d.name.startswith(".tmp-") and d.name not in used:
+            if d.is_dir() and d.name not in used:
                 shutil.rmtree(d, ignore_errors=True)
                 removed += 1
     return removed
