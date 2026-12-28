@@ -57,7 +57,7 @@ def test_retry_uses_the_role_from_the_start(fx, state):
     if state == "committed":
         commit(pkg)
     elif state == "no git":
-        shutil.rmtree(pkg / ".git")
+        (pkg / ".git").rename(fx.root / "removed.git")     # not rmtree: git objects are read-only on Windows
     with fx.activate() as a2a:
         run = call(fx, a2a)
         first = meta(run)
