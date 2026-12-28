@@ -5,6 +5,7 @@
       "artifactReviewPolicy": "always-proceed",
       "permissions": {
         "deny": [
+          "command(regex:(?i).*<TMP>.base.state.frozen.*)",
           "command(regex:(?i).*<TMP>.roles.intern./.git.*)",
           "command(regex:(?i).*<TMP>.roles.intern.LESSONS/.md.*)",
           "command(regex:(?i).*<TMP>.roles.intern.mcp/.json.*)",
@@ -43,6 +44,8 @@
           "command(regex:(?i).*<TMP>.roles.stock_data_collector.role/.yaml.*)",
           "command(regex:(?i).*<TMP>.roles.stock_data_collector.skills.*)",
           "command(regex:(?i).*<TMP>.roles.stock_data_collector.tools.*)",
+          "edit_file(<TMP>/base/state/frozen)",
+          "edit_file(<TMP>/base/state/frozen/**)",
           "edit_file(<TMP>/roles/intern/.git)",
           "edit_file(<TMP>/roles/intern/.git/**)",
           "edit_file(<TMP>/roles/intern/LESSONS.md)",
@@ -103,6 +106,8 @@
           "edit_file(<TMP>/roles/stock_data_collector/skills/**)",
           "edit_file(<TMP>/roles/stock_data_collector/tools)",
           "edit_file(<TMP>/roles/stock_data_collector/tools/**)",
+          "write_file(<TMP>/base/state/frozen)",
+          "write_file(<TMP>/base/state/frozen/**)",
           "write_file(<TMP>/roles/intern/.git)",
           "write_file(<TMP>/roles/intern/.git/**)",
           "write_file(<TMP>/roles/intern/LESSONS.md)",
@@ -231,6 +236,7 @@
       ],
       "permissions": {
         "deny": [
+          "Bash(*<TMP>/base/state/frozen*)",
           "Bash(*<TMP>/roles/intern/.git*)",
           "Bash(*<TMP>/roles/intern/LESSONS.md*)",
           "Bash(*<TMP>/roles/intern/mcp.json*)",
@@ -269,6 +275,8 @@
           "Bash(*<TMP>/roles/stock_data_collector/role.yaml*)",
           "Bash(*<TMP>/roles/stock_data_collector/skills*)",
           "Bash(*<TMP>/roles/stock_data_collector/tools*)",
+          "Edit(/<TMP>/base/state/frozen)",
+          "Edit(/<TMP>/base/state/frozen/**)",
           "Edit(/<TMP>/roles/intern/.git)",
           "Edit(/<TMP>/roles/intern/.git/**)",
           "Edit(/<TMP>/roles/intern/LESSONS.md)",
@@ -329,6 +337,7 @@
           "Edit(/<TMP>/roles/stock_data_collector/skills/**)",
           "Edit(/<TMP>/roles/stock_data_collector/tools)",
           "Edit(/<TMP>/roles/stock_data_collector/tools/**)",
+          "PowerShell(*<TMP>/base/state/frozen*)",
           "PowerShell(*<TMP>/roles/intern/.git*)",
           "PowerShell(*<TMP>/roles/intern/LESSONS.md*)",
           "PowerShell(*<TMP>/roles/intern/mcp.json*)",
@@ -382,6 +391,8 @@
       "permissions": {
         "allow": [],
         "deny": [
+          "Write(<TMP>/base/state/frozen)",
+          "Write(<TMP>/base/state/frozen/**)",
           "Write(<TMP>/roles/intern/.git)",
           "Write(<TMP>/roles/intern/.git/**)",
           "Write(<TMP>/roles/intern/LESSONS.md)",
@@ -492,6 +503,16 @@
       },
       "model": "opencode/big-pickle",
       "permissions": [
+        {
+          "action": "edit",
+          "effect": "deny",
+          "resource": "<TMP>/base/state/frozen"
+        },
+        {
+          "action": "edit",
+          "effect": "deny",
+          "resource": "<TMP>/base/state/frozen/**"
+        },
         {
           "action": "edit",
           "effect": "deny",

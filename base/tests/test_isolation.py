@@ -152,8 +152,9 @@ def test_changed_read_only_asset_is_still_reported(a2a, tmp_path):
     a2a.set_meta(run, assets={"data": {"path": asset.as_posix(), "write": False, "desc": "", "fingerprint": fp}})
     asset.write_text("changed content", encoding="utf-8")
     a2a.deliver(run)
-    a2a.run("close", run, "--verdict", "accepted")
+    p = a2a.run("close", run, "--verdict", "accepted")
     assert [v["kind"] for v in a2a.meta(run)["violations"]] == ["asset"]
+    assert "read-only assets changed" in p.stderr and a2a.meta(run)["verdict"] == "accepted"
 
 
 def test_old_run_with_role_package_violations_can_be_closed(a2a):

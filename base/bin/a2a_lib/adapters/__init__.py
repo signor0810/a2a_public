@@ -6,6 +6,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from a2a_lib.frozen import FROZEN
 from a2a_lib.store import ASSETS_DIR, CFG, die, fill, merge_json, registry, role_pkg, roles_root, session_vars
 
 
@@ -56,7 +57,8 @@ def pkg_deny_paths(writable=()):
                 if any(ar == w or ar in w.parents or w in ar.parents for w in wr):
                     continue
                 write.append(a)
-    return write, shell
+    FROZEN.mkdir(parents=True, exist_ok=True)   # the roles that running runs started from
+    return write + [FROZEN], shell + [FROZEN]
 
 
 def _deny_subs(p):

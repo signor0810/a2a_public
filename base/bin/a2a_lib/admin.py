@@ -845,6 +845,7 @@ def cmd_prune(a):
     A run is kept while anything in its tree is still open, or when it is newer than --days."""
     from a2a_lib.store import LOGS, STATE, all_runs, atomic_write_text, load_meta, locked
     from a2a_lib.budget import tree_root, tree_runs
+    from a2a_lib import frozen
     cutoff = time.time() - a.days * 86400
     runs, keep_reason = [], {}
     for r in all_runs():
@@ -888,6 +889,7 @@ def cmd_prune(a):
                 rows = [x for x in read_jsonl(f) if x.get("path") and (Path(x["path"]) / "meta.json").exists()]
                 atomic_write_text(f, "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in rows))
         reindex_active_runs()
+        report["frozen_roles_deleted"] = frozen.cleanup()
         report["deleted"] = True
     else:
         report["note"] = "dry run: nothing deleted; add --yes to delete (cannot be undone)"
@@ -966,7 +968,7 @@ def link_dev_skills(folder, sources):
 
 def cmd_dev(a):
     """Interactive session in the role package folder, isolated the same way as a worker."""
-    from a2a_lib.protocol import ENGINE_SKILL_NAMES
+    from a2a_lib.frozen import ENGINE_SKILL_NAMES
 
     role = a.role.lower()
     pkg = role_pkg(role)

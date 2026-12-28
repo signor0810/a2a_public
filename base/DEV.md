@@ -15,7 +15,7 @@
 一次派工的時序：
 
 1. 呼叫者 `a2a call <角色>`：檢查隊伍、權限、深度、預算、model、資產、vars。
-2. 建 run 資料夾、`meta.json`、`task.md`。
+2. 建 run 資料夾、凍結角色、寫 `meta.json`、`task.md`。
 3. 轉接層準備快照 `role/`、skill、deny 規則、隔離設定。
 4. 開 pane、啟動 agent、寫 `BOOT.md`、送第一句話。
 5. worker 做事；`a2a reply` 寫訊息並按呼叫者的門鈴。
@@ -31,6 +31,7 @@
 | `bin/a2a_lib/protocol.py` | 快照、啟動、`call／send／reply／close／retry／adopt／inbox／ack／notify／watch` |
 | `bin/a2a_lib/admin.py` | `history／roles／install-role／team／setup／doctor／usage／prune／dev` |
 | `bin/a2a_lib/evolve.py` | `new-role` |
+| `bin/a2a_lib/frozen.py` | 開 run 時凍結角色：存放、檢查、清理 |
 | `bin/a2a_lib/card.py` | 結案時的 run 卡 `card.json` |
 | `bin/a2a_lib/budget.py` | 預算、派工前預檢、版本、`verify`、`save-eval` |
 | `bin/a2a_lib/herdr.py` | 唯一呼叫 `herdr` 的地方；門鈴、信任對話框 |
@@ -64,6 +65,7 @@
 | run 卡 | 結案時產生 `card.json` | 5.2.0 | `b3195f9` |
 | agy 第一句話不再消失 | 等 agy 自己的 log 說能輸入才送；以 log 的 `HandleUserInput` 確認、沒收到重送一次；session id 取自 log；`doctor --agent` 同一套（ENGINE_CONTRACT §9） | 5.2.1 | `fix/agy-first-prompt` |
 | worker 的 Python 用 UTF-8 | 開 pane 時帶 `PYTHONIOENCODING=utf-8`（`herdr.PANE_ENV`），Windows 主控台印中文不再出錯 | 5.2.2 | `fix/research-latest` |
+| `retry` 用開 run 時的角色 | `call` 時凍結角色，放在 worker 的 run 之外；`retry`、回饋上限、閒置提醒、`can_call` 都從這份讀（ENGINE_CONTRACT §5） | 5.3.0 | E-10 |
 
 ## 怎麼測試
 

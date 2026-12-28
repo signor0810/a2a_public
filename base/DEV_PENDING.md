@@ -25,7 +25,6 @@
 
 | id | 項目 | 做法 | 完成條件 |
 |---|---|---|---|
-| E-10 | `retry` 用 run 開始時的角色 | `call` 時把角色凍結一份，放在 worker 的 run 資料夾外；`retry` 的快照、設定、可用模型都從這份來。未 commit 或沒有 git 的角色也要能用 | v1 開 run → 改成 v2 → `retry`：快照和紀錄都還是 v1；角色有未 commit 改動時也成立；清理 run 時凍結的那份一起清 |
 | E-11 | 驗收用 run 開始時的檢查 | `verify:` 從 E-10 凍結的那份讀，不讀 `<run>/role/`（worker 改得到）；記下用了哪一版。舊 run 沒有凍結的那份時照現行做法並警告 | 開 run 後角色多一項檢查 → 只跑舊的檢查；worker 改自己 run 裡的檢查 → 沒有作用 |
 | E-12 | 快照不含回歸案例 | `evals` 加進 `SNAPSHOT_SKIP_TOP` | 角色的 `evals/` 放一個答案檔 → run 裡找不到 |
 | E-13 | worker 規範加兩條 | `BASE_AGENT.md`：可能沒有輸出的指令要印出結束碼；要等很久的外部工作先交件，完成後用 `a2a notify` 回報 | 兩條都在 worker 讀得到的規範裡 |

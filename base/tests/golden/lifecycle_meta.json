@@ -50,7 +50,7 @@
   },
   "depth": 1,
   "duration_s": 0,
-  "engine": "5.2.2",
+  "engine": "5.3.0",
   "feedback_rounds": 0,
   "human_interventions": 0,
   "mcp_servers": [
@@ -71,6 +71,7 @@
   "reviewed": false,
   "role": "stock_data_collector",
   "role_dirty": false,
+  "role_frozen": true,
   "role_sha": "<SHA>",
   "role_snapshot": "<TMP>/scratch/stock_data_collector_temp/20261206-120000_claude-sonnet_0001/role",
   "role_version": 6,

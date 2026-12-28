@@ -12,6 +12,7 @@ from pathlib import Path
 import yaml
 
 from a2a_lib import budget as bg
+from a2a_lib import frozen
 from a2a_lib import herdr as herdr_mod
 from a2a_lib.adapters import get_adapter
 from a2a_lib.card import build_card, write_card
@@ -19,45 +20,42 @@ from a2a_lib.herdr import (
     PANE_ENV, agent_gone, agent_info, agent_state, herdr, live_panes, notify, ring, screen,
 )
 from a2a_lib.store import (
-    ACTIVE, CFG, LOCAL_CONFIG, REPLY_STATUS, ROOT, SNAPSHOT_SKIP_TOP, TOOL, active_cache_age_s, active_run_paths, active_runs_add,
+    ACTIVE, CFG, LOCAL_CONFIG, REPLY_STATUS, ROOT, TOOL, active_cache_age_s, active_run_paths, active_runs_add,
     active_runs_remove, add_message_locked, all_runs, append_ws_index, asset_fingerprint,
     atomic_write_text, body_from, clear_pane_run, die, find_team, index_add, init_meta, journal,
     last_activity, list_notify_projects, load_meta, load_team, locked, my_run, now, parse_front_matter,
-    parse_var_args, pkg_state, read_events, read_index, read_master_pane, record_master_pane,
+    parse_var_args, read_events, read_index, read_master_pane, record_master_pane,
     register_notify_project, reindex_active_runs, resolve_role_vars, resolve_run, role_assets, role_cfg, engine_skills,
     role_mcp, role_model, role_pkg, role_ws, run_label, scan_ancestors, set_log_run, update_meta,
     write_events,
 )
 
 
-ENGINE_SKILL_NAMES = ("a2a",)  # provided by the engine (base/skills/); a role's own copy is left out of the snapshot
 
-
-def snapshot(role, dest):
-    """Copy the role package (without SNAPSHOT_SKIP_TOP and engine-provided skills) to <run>/role/."""
-    pkg = role_pkg(role)
-    sha, dirty = pkg_state(pkg)
-    ver = role_cfg(role).get("version")
-    tag = f"v{ver}-{sha or 'nogit'}" + ("-dirty" if dirty else "")
+def snapshot(role, dest, run=None):
+    """Copy the role to <run>/role/: the version frozen when `run` started, or the registered package
+    (no run, or a run from before 5.3.0)."""
+    src, info = None, None
+    if run is not None:
+        src, info, problem = frozen.lookup(run)
+        if problem:
+            raise OSError(problem)
+    if src is None:
+        info = frozen.pkg_info(role)
     stamp = dest / ".a2a_snapshot.json"
-    same = stamp.exists() and json.loads(stamp.read_text(encoding="utf-8")).get("tag") == tag and not dirty
+    # a frozen role is always copied again: the worker of an earlier attempt could write to <run>/role/
+    same = (src is None and stamp.exists() and not info["dirty"]
+            and json.loads(stamp.read_text(encoding="utf-8")).get("tag") == info["tag"])
     if not same:
         tmp = dest.with_name(dest.name + f".tmp{secrets.token_hex(2)}")
-        shutil.copytree(
-            pkg,
-            tmp,
-            ignore=lambda d, names: [
-                n for n in names
-                if n == ".git" or (n in SNAPSHOT_SKIP_TOP and Path(d) == pkg) or (n in ENGINE_SKILL_NAMES and Path(d) == pkg / "skills")
-            ],
-        )
+        frozen.copy_pkg(src or role_pkg(role), tmp)
         (tmp / ".a2a_snapshot.json").write_text(
-            json.dumps({"tag": tag, "source": pkg.as_posix(), "taken": now()}), encoding="utf-8"
+            json.dumps({"tag": info["tag"], "source": info["source"], "taken": now()}), encoding="utf-8"
         )
         if dest.exists():
             shutil.rmtree(dest, ignore_errors=True)
         os.replace(tmp, dest)
-    return dest, {"version": ver, "sha": sha, "dirty": bool(dirty), "tag": tag, "snapshot": dest.as_posix()}
+    return dest, {**{k: info[k] for k in ("version", "sha", "dirty", "tag")}, "snapshot": dest.as_posix()}
 
 
 PENDING_BACKOFF_S = 20
@@ -282,7 +280,7 @@ def capture_session_id(att):
 
 
 def launch(run, meta, agent_key, model, direction):
-    rc = role_cfg(meta["role"])
+    rc = frozen.run_role_cfg(run, meta)
     rt = rc.get("runtime") or {}
     if agent_key not in rt.get("allowed_agents", [agent_key]):
         die(f"agent '{agent_key}' not in allowed_agents of role {meta['role']}")
@@ -293,7 +291,7 @@ def launch(run, meta, agent_key, model, direction):
     cwd = Path(run) if cwd_mode == "run" else ws
 
     try:
-        snap, info = snapshot(meta["role"], Path(run) / "role")
+        snap, info = snapshot(meta["role"], Path(run) / "role", run=run)
     except OSError as e:
         meta.update(update_meta(run, lambda m: m.update({"status": "launch_failed"})))
         journal(run, f"[a2a] 準備角色快照失敗：{e}")
@@ -490,7 +488,7 @@ def cmd_call(a):
     if cb and "master" in cb:
         die("callable_by must not contain 'master' (removed in v3)", 2)
     if parent:
-        caller_rc = role_cfg(me)
+        caller_rc = frozen.run_role_cfg(parent, pm0)
         cc = caller_rc.get("can_call")
         if cc and "master" in cc:
             die("can_call must not contain 'master' (removed in v3)", 2)
@@ -548,6 +546,11 @@ def cmd_call(a):
         if not run.exists():
             break
     (run / "work").mkdir(parents=True)
+    try:
+        role_ver = frozen.freeze(run, a.role)["version"]
+    except (OSError, TimeoutError) as e:
+        shutil.rmtree(run, ignore_errors=True)
+        die(f"cannot keep a copy of role '{a.role}' for this run: {e}", 2)
     set_log_run(run)
     caller = {
         "role": me,
@@ -557,7 +560,8 @@ def cmd_call(a):
     meta = {
         "run_id": f"{a.role}/{run.name}",
         "role": a.role,
-        "role_version": rc.get("version"),
+        "role_version": role_ver,
+        "role_frozen": True,
         "depth": new_depth,
         "status": "starting",
         "caller": caller,
@@ -598,7 +602,7 @@ def cmd_call(a):
             "parent": caller["run"],
             "agent": want,
             "model": want_model,
-            "role_version": rc.get("version"),
+            "role_version": role_ver,
             "engine": bg.ENGINE_VERSION,
         },
     )
@@ -639,7 +643,7 @@ def cmd_send(a):
         if a.type == "feedback":
             m["feedback_rounds"] += 1
             n = m["feedback_rounds"]
-            mx = (role_cfg(m["role"]).get("limits") or {}).get("max_feedback_rounds", 3)
+            mx = (frozen.run_role_cfg(run, m).get("limits") or {}).get("max_feedback_rounds", 3)
             head = f"[feedback #{n} / 上限 {mx}]\n"
             if n > mx:
                 head += "已超過上限：依 BASE_AGENT §7 不要再修改，改送 needs_human 說明你的判斷。\n"
@@ -833,12 +837,19 @@ def cmd_retry(a):
     m0 = load_meta(run)
     if m0.get("depth") == 0 or m0.get("mode") == "as":
         die("legacy top-level `a2a as` run cannot be retried; close it with `a2a close`", 2)
+    src, _, problem = frozen.lookup(run, m0)
+    if problem:
+        die(f"cannot retry: {problem}. Start a new run with `a2a call`.", 2)
+    if src is None and m0["status"] != "closed":
+        old = "這個 run 沒有凍結的角色（5.3.0 以前開的），retry 會用角色現在的內容"
+        print(f"a2a warning: {old}", file=sys.stderr)
+        journal(run, f"[a2a] {old}")
     holder = {}
 
     def _mark_retrying(m):
         if m["status"] == "closed":
             die("run is closed")
-        rt = role_cfg(m["role"]).get("runtime") or {}
+        rt = frozen.run_role_cfg(run, m).get("runtime") or {}
         if a.fallback:
             used = {(x["agent"], x["model"]) for x in m["attempts"]}
             chain = [rt.get("default") or {}] + (rt.get("fallbacks") or [])
@@ -1386,7 +1397,7 @@ def watch_once():
         new_alert = None
         if meta["status"] in ACTIVE and meta.get("agent"):
             st = agent_state(meta["agent"])
-            idle_min = (role_cfg(meta["role"]).get("limits") or {}).get("idle_alert_min", CFG["watch"]["idle_alert_min"])
+            idle_min = (frozen.run_role_cfg(r, meta).get("limits") or {}).get("idle_alert_min", CFG["watch"]["idle_alert_min"])
             if st is None and panes is None:
                 pass  # Herdr unreachable this tick: decide nothing
             elif st is None and agent_gone(meta["agent"]):

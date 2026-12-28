@@ -1,4 +1,4 @@
-# ENGINE_CONTRACT — 引擎實際的行為（5.2.0、protocol 3）
+# ENGINE_CONTRACT — 引擎實際的行為（5.3.0、protocol 3）
 
 本檔照程式寫；和程式不一致時以程式為準，並修本檔。程式在 `bin/a2a_lib/`。
 
@@ -23,7 +23,7 @@
 | `herdr.log`、`transcript*.txt`、`sessions/` | a2a | pane 紀錄、session transcript |
 | `verify.json` | a2a | verify 結果 |
 
-其他位置：`<workspace>/_index.jsonl`（開始與結案各一行）；`<專案>/.a2a/events/`（`notify`）；`base/state/`（`runs.jsonl`、`active_runs.json`、`pane_runs.json`、`ring/`、`models_cache.json`）；`base/logs/herdr-*.log`。
+其他位置：`<workspace>/_index.jsonl`（開始與結案各一行）；`<專案>/.a2a/events/`（`notify`）；`base/state/`（`runs.jsonl`、`active_runs.json`、`pane_runs.json`、`ring/`、`models_cache.json`、`frozen/`（凍結的角色，§5））；`base/logs/herdr-*.log`。
 
 ## 2. `meta.json` 欄位
 
@@ -31,6 +31,7 @@
 |---|---|
 | `run_id`、`role`、`ws`、`path`、`created`、`updated` | 身分與位置（`run_id` = `<角色>/<資料夾名>`） |
 | `role_version`、`role_sha`、`role_dirty`、`role_snapshot` | 這次用的角色版本 |
+| `role_frozen` | `true`：開 run 時凍結了角色（§5）；5.3.0 以前的 run 沒有 |
 | `engine`、`protocol`、`project`、`team` | 引擎版本、所屬專案 |
 | `caller{role,run,pane}`、`parent_run`、`children`、`depth` | 呼叫樹 |
 | `status`、`verdict`、`reviewed`、`orphan` | 狀態（§3） |
@@ -91,10 +92,21 @@
 - 版本 sha 與 DIRTY 只看會進快照的內容，所以改開發檔不會改版本。
 - 同樣的清單不會被 `new-role` 帶到新角色（另外再略過 `README.md`、`REVIEW.md`、`evals/cases`）。
 
+### 凍結的角色（`frozen.py`）
+
+`call` 開 run 時把角色複製一份（略過的東西和快照相同），未 commit 或沒有 git 的角色也一樣。之後改角色不影響這個 run。
+
+- 內容放 `base/state/frozen/pkg/<內容雜湊>/`，相同內容的 run 共用一份；哪個 run 用哪一份記在 `base/state/frozen/runs/`，由 run 的路徑推算，不看 worker 改得到的 `meta.json`。
+- 從凍結版讀：`<run>/role/` 快照（每次啟動都重新複製）、`allowed_agents`、`fallbacks`、`can_call`、MCP、`max_feedback_rounds`、`idle_alert_min`。
+- 不凍結：`assets/`（路徑仍指向正式角色包，`retry` 用到的是現在的內容）、本機設定檔。`vars` 在開 run 時就解析好，記在 `meta.json`。
+- 凍結版不見或內容和紀錄的雜湊不符：`retry` 拒絕。5.3.0 以前的 run 沒有凍結版：`retry` 用角色現在的內容並警告。
+- `prune --yes` 刪 run 時一起清；手動刪掉的 run 在下次 `prune --yes` 清。還有 run 在用的那份會留著。
+- worker 的 deny 規則包含 `base/state/frozen/`。**擋一般修改，不擋刻意繞過**：worker 和引擎是同一個系統帳號，而且 opencode、cursor 的規則不管 shell。
+
 ## 6. 角色包保護（`adapters/__init__.py`、`protocol.py`）
 
 - deny 規則：所有角色包禁寫；`assets/` 只有宣告 `write: true` 的可寫。
-- 角色包在 run 執行中可以改、可以 commit：run 用自己的快照，不受影響，引擎也不還原任何修改。
+- 角色包在 run 執行中可以改、可以 commit：run 用開 run 時凍結的那份（§5），不受影響，引擎也不還原任何修改。
 - 唯讀資產用指紋監看，改了只能警報。
 
 ## 7. 隔離：worker 看得到什麼
