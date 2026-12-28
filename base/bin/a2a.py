@@ -1,8 +1,22 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """a2a — Herdr-based agent-to-agent CLI thin entrypoint."""
-import argparse
 import sys
-from pathlib import Path
+
+# Before any other import, and in syntax every old Python can parse (keep this whole file free of f-strings):
+# a2a_lib would fail with a SyntaxError or AttributeError that says nothing about the version.
+if sys.version_info < (3, 9):
+    sys.stderr.write("a2a: needs Python 3.9 or newer, this is %d.%d (%s). Use another Python, or start a2a with "
+                     "base/bin/a2a and set A2A_PYTHON.\n" % (sys.version_info[0], sys.version_info[1], sys.executable))
+    sys.exit(2)
+try:
+    import yaml  # noqa: F401
+except ImportError:
+    sys.stderr.write("a2a: this Python has no PyYAML (%s). Run: \"%s\" -m pip install pyyaml\n" % (sys.executable, sys.executable))
+    sys.exit(2)
+
+import argparse  # noqa: E402
+from pathlib import Path  # noqa: E402
 
 _BIN = str(Path(__file__).resolve().parent)
 if _BIN not in sys.path:

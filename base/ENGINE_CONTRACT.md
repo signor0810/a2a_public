@@ -74,6 +74,7 @@
 
 | 項目 | 順序 |
 |---|---|
+| 執行 a2a 的 Python（只有 `bin/a2a`、`bin/a2a.cmd`） | `A2A_PYTHON`（不能用就警告）> PATH 上第一個 3.9 以上而且有 PyYAML 的 |
 | agent、model | `--agent`／`--model` > `a2a_team.yaml` `overrides.<角色>` > `role.yaml` `runtime.default` > `agents.<agent>.default_model` |
 | workspace | `--workspace` > team override > `role.yaml` `workspace` > `workspace_fallback/<角色>_temp` |
 | vars（mapping） | `--var` > 設定檔 `role_vars.<角色>` > `role.yaml` 預設 |

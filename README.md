@@ -11,7 +11,7 @@
 
 ## 安裝
 
-需要：Herdr、Python 3.8+、PyYAML、git，以及至少一個已登入的 agent CLI（claude 或 agy）。
+需要：Herdr、Python 3.9+、PyYAML、git，以及至少一個已登入的 agent CLI（claude 或 agy）。
 
 ```bash
 git clone <這個 repo> ~/a2a && cd ~/a2a

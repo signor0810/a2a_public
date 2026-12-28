@@ -33,7 +33,7 @@
 - 平台：Windows 為主，Linux 也要能跑。路徑用 `pathlib`，不寫死磁碟代號（每台不同的值放本機設定檔，見 `base/MACHINE_SETUP.md`）。
 
 ## 7. Python、測試、commit
-- Python 3.8+，執行時只用標準庫與 PyYAML；pytest 只有開發時要裝。
+- Python 3.9+，執行時只用標準庫與 PyYAML；pytest 只有開發時要裝。
 - 引擎測試（在 repo 根執行，Windows 和 Linux 都一樣）：
 
 ```bash

@@ -1,0 +1,3 @@
+# cmd.exe can miss labels in a file with LF line ends; bash cannot run one with CRLF
+base/bin/a2a.cmd text eol=crlf
+base/bin/a2a text eol=lf

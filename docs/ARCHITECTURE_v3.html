@@ -395,7 +395,7 @@ details.ver[open] summary{margin-bottom:6px}
 <h3>4.1 需要什麼</h3>
 <table>
 <tr><th>項目</th><th>用途</th><th>怎麼確認</th></tr>
-<tr><td>Python 3.8+、PyYAML</td><td>執行 a2a（其餘只用標準函式庫；Windows 上用 <code>ctypes</code> 檢查行程）</td><td><code>python -c "import yaml"</code></td></tr>
+<tr><td>Python 3.9+、PyYAML</td><td>執行 a2a（其餘只用標準函式庫；Windows 上用 <code>ctypes</code> 檢查行程）</td><td><code>python -c "import yaml"</code></td></tr>
 <tr><td>Herdr 0.8.2</td><td>開 pane、送門鈴、偵測 agent 狀態。<b>最上層必須在 Herdr 的 pane 裡</b>，a2a 用 <code>HERDR_PANE_ID</code> 認出呼叫者</td><td><code>echo $HERDR_ENV</code> 是 <code>1</code>；<code>herdr agent list</code> 有回應</td></tr>
 <tr><td>git</td><td>引擎與角色包都是 git repo；快照記下 commit；<code>install-role</code> 用 clone</td><td><code>git --version</code></td></tr>
 <tr><td>至少一種 agent CLI</td><td>claude、agy、cursor-agent、opencode；公司可用 csh alias 啟動</td><td>在終端機打得開且已登入</td></tr>

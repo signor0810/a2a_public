@@ -1,5 +1,28 @@
 #!/usr/bin/env bash
-# Thin wrapper so `a2a ...` works from bash on Windows (python) and Linux/DGX (python3).
+# Run a2a.py with the first usable Python (3.9+ with PyYAML): $A2A_PYTHON, then python3 / python in PATH order.
 here="$(cd "$(dirname "$0")" && pwd)"
-py="$(command -v python3 2>/dev/null)"; "$py" -c '' 2>/dev/null || py=python
-exec "$py" "$here/a2a.py" "$@"
+probe='import sys
+if sys.version_info < (3, 9): sys.exit("Python %d.%d is too old" % sys.version_info[:2])
+try: import yaml
+except ImportError: sys.exit("no PyYAML")'
+why=""
+
+usable() {
+    local out
+    out="$("$1" -c "$probe" 2>&1 </dev/null)" && return 0
+    why="$why
+  $1: $(printf '%s\n' "${out:-does not run}" | tail -n 1)"
+    return 1
+}
+
+if [ -n "${A2A_PYTHON:-}" ]; then
+    usable "$A2A_PYTHON" && exec "$A2A_PYTHON" "$here/a2a.py" "$@"
+    echo "a2a warning: A2A_PYTHON cannot be used, trying PATH:$why" >&2
+fi
+set -f; IFS=$'\n'      # one path per line, spaces allowed
+for py in $(type -aP python3 python 2>/dev/null); do
+    usable "$py" && exec "$py" "$here/a2a.py" "$@"
+done
+echo "a2a: needs Python 3.9 or newer with PyYAML; none found. Set A2A_PYTHON to one, or install PyYAML (python -m pip install pyyaml).${why:-
+  no python3 or python in PATH}" >&2
+exit 2
