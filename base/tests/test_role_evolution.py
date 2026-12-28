@@ -100,6 +100,14 @@ def test_what_cannot_be_decided_is_skipped(a2a, usual, tmp_path):
     assert a2a.run("decide", "intern", good, "--version", "1", "--decision", "maybe", ok=False).returncode == 2
 
 
+def test_run_id_with_a_backslash(a2a, usual):
+    a, b = closed(a2a), closed(a2a, role="reporter", verdict="rejected")
+    _, out = decide(a2a, f"intern\\{a.name}", f"intern/{a.name}")
+    assert out["recorded"] == [a.name]          # the same run, written twice
+    p, _ = decide(a2a, f"reporter\\{b.name}", ok=False)
+    assert p.returncode == 1 and "不是角色 intern" in p.stderr
+
+
 def test_version_and_uncommitted_changes_only_warn(a2a, usual):
     run = closed(a2a)
     with (a2a.repo / "roles" / "intern" / "ROLE.md").open("a", encoding="utf-8") as f:

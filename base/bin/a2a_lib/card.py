@@ -310,7 +310,7 @@ def cmd_decide(a):
         warn(f"角色 {role} 有還沒 commit 的改動，" + (f"記下的 commit {sha} 不包含這些改動" if sha else "而且沒有任何 commit 可以記"))
     waiting = {c["run"]: (f, c) for f, c in pending_cards(role)}
     recorded, skipped = [], []
-    for arg in dict.fromkeys(a.runs):
+    for arg in dict.fromkeys(x.replace("\\", "/") for x in a.runs):      # intern\<run>, as typed on Windows
         name = Path(arg).name
         f, card = waiting.get(name, (None, None))
         why = None
