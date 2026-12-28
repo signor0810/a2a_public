@@ -118,3 +118,58 @@ platforms: [windows]      # 可用的值：windows、linux、macos；不寫就�
 1. clone repo，安裝 Python、PyYAML、Herdr 和要用的 agent CLI。
 2. 複製 `base/config.local.example.yaml` 到本機設定檔的位置，填這台的值。
 3. 跑 `a2a doctor`，把 `problems` 修完。
+
+## 8. 從另一份 `base/` 換過來
+
+適用：這台電腦原本用自己改過的引擎，要換成 `main` 的 `base/`。舊的資料夾先不要刪，出問題就用舊的。兩份不要同時派工。
+
+1. **先收尾。** 用舊引擎把所有 run 結案，並備份舊的 `base/` 和本機設定檔。舊 run 沒有凍結的角色，換過來之後 `retry` 只能用角色現在的內容。
+   - 列出自己改過引擎的哪些地方：拿舊的 `base/` 和**它當初複製的那一版**比。只和現在的 `main` 比，分不出是自己改的還是版本不同。每一項在 [DEV.md](DEV.md)「已有的功能」找得到才換；找不到的先提出來。
+   - 看有沒有角色會用編輯工具改 `base/`，換過來之後會被拒。
+   - 看要用的 agent 能不能當 worker，見 [ENGINE_CONTRACT.md](ENGINE_CONTRACT.md) §13。Grok（包括已經自動換成 Grok 的 Cursor CLI）目前只能當呼叫者。
+2. **clone 到新資料夾**，不要蓋掉舊的。
+3. **寫本機設定檔**（§1、§2）。舊引擎裡改過的路徑和預設值都搬到這裡，不要改 `base/`。
+   - `workspace_fallback` 用原本的工作區，舊紀錄才接得上；它要在 `base/` 外面。
+   - OpenCode 1.x 或衍生版照 §4 設 `format: v1`。輸入框長得不同時，再設 `agents.opencode.input_box`。
+   - 連線設定用環境變數，見 §4 的注意事項。
+4. **登記自己的角色。** 寫在 `base/registry.local.yaml`（不進 git），路徑用絕對路徑：
+
+   ```yaml
+   roles:
+     my_role: /path/to/roles/my_role
+   ```
+
+   角色文件如果教 worker 寫 `retro.md`，開頭改成 `BASE_AGENT.md` §6 的六欄。
+5. **搬 run 清單。** `base/state/` 只搬 `runs.jsonl`，其他的不要搬：
+
+   ```bash
+   mkdir -p <新>/base/state
+   cp <舊>/base/state/runs.jsonl <新>/base/state/
+   a2a doctor --reindex
+   a2a unclosed          # 還有列出來的，回到第 1 步
+   ```
+
+6. **檢查。** `a2a doctor` 的 `problems` 要是空的。再對每個要用的 agent 跑 `a2a doctor --agent <agent>`，要看到 `ok: true`。
+7. **更新每個專案。** 專案裡的說明檔寫著舊引擎的路徑：
+
+   ```bash
+   a2a team check --write-guide --dir <專案>
+   ```
+
+   以前加進 `opencode.json`、`.cursor/cli.json` 的舊路徑放行規則會留著，要自己刪。以後要移除 a2a 才用 `a2a team remove`；一定要先跑過上面這行。
+8. **真的派一次工**：派工 → 退回一次 → 再交件 → 結案 → `a2a cards` 看得到 → `a2a decide`。這次用平常的呼叫者和 worker。
+9. **舊 run 的卡**（選做）。先看舊的決定讀不讀得到：`_index.jsonl` 裡要有 `"event": "decision"`，而且 `run` 是 run 的資料夾名。格式不同時不要補，否則決定過的會再出現一次。
+
+   ```bash
+   a2a cards <角色> --backfill --since <YYYY-MM-DD>     # 不加 --since 會把全部舊 run 都補上
+   ```
+
+換過來之後會不一樣的地方：
+
+- 每次結案都會多一張等決定的卡。沒有 `a2a decide` 就會一直累積，而且 `prune` 不會刪那些 run。只是看過就用 `--decision seen`。改版角色的流程最後一步要包含 `decide`。
+- 讀 `card.json` 或 `_index.jsonl` 的腳本要改：`card_version` 是 2，worker 的小卡從 `worker` 改名為 `card`。
+- `verify_sha` 是角色內容雜湊的前 12 字，不是 git commit。
+- 做完超過 24 小時還沒結案會提醒一次，要關就把 `watch.unclosed_alert_h` 設成 0；`a2a watch` 要開著才有。
+- worker 不能用編輯工具改 `base/`。
+
+退回舊版：用舊資料夾對每個專案重跑它自己的專案說明指令。工作區裡的 run 不用動。
