@@ -1,4 +1,4 @@
-"""Hermes Agent adapter (measured on 0.23.5, Linux).
+"""Hermes Agent adapter (measured on 0.23.5, Linux and Windows).
 
 Hermes keeps one background process (its gateway) per data folder, and that process does the work: closing the pane
 does not stop it, and its environment is that of whoever started it. So a2a has its own data folder with its own

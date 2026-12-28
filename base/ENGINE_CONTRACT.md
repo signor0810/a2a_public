@@ -151,7 +151,7 @@ worker 只載入角色快照和 a2a 寫進 run 的設定。沒隔離成功時照
 
 **opencode**（`adapters/opencode.py`）：乾淨的家目錄，只帶入 provider 和 model。**cursor**：沒有驗證過的隔離方法。
 
-**hermes**（`adapters/hermes.py`，0.23.5 在 Linux 實測）
+**hermes**（`adapters/hermes.py`，0.23.5 在 Linux、Windows 實測）
 - Hermes 每個資料夾有一個共用的背景程式（gateway），真正的工作在那裡做：關 pane 不會停，環境變數也是第一個啟動它的人的。所以 a2a 用自己的資料夾 `<agent_home>/hermes/.hermes`，每個 attempt 開一個 profile（`a2a-<編號>`），設定、對話、skill 各自獨立。
 - 只帶入個人設定的 provider、model、`reasoning_effort`，以及 `.env` 裡名稱以 `_API_KEY`、`_BASE_URL` 結尾的行；這兩個檔只有本人能讀。`auth.json` 用連結共用。個人的 hook、MCP、記憶、skill、聊天平台的 token 都不帶。
 - run 的變數靠 `terminal.client_env_passthrough` 交給工具；少了它，worker 會拿到別的 run 的 `A2A_RUN_DIR`。
@@ -286,10 +286,10 @@ hermes 啟動要十幾秒，但 Herdr 很早就報 `idle`：等 TUI 的狀態列
 | opencode 1.x | 沒測過 | DGX（公開的 1.19.6，獨立 HOME）：呼叫者是 Claude，整段；改角色檔被拒。衍生版沒測過 |
 | Cursor（舊版 CLI） | DGX（2026.12.23）：整段（worker 是 opencode，第一次開機失敗，自己 `retry` 成功）；Windows：整段（worker 是 Claude、agy） | 只測過工作區有殘留設定時會被擋 |
 | Grok | DGX（2.0.25）：整段（worker 是 opencode） | 轉接層還沒進 `main`（E-35） |
-| Hermes（`--tui`） | DGX（0.23.5，本機 Qwen4）：整段（worker 是 Claude） | DGX（0.23.5，本機 Qwen4）：整段，呼叫者是 Claude；改引擎檔、用指令讀角色檔被拒；工作到一半 `close`，工作有停；`retry` 換新 profile |
+| Hermes（`--tui`） | DGX（0.23.5，本機 Qwen4）：整段（worker 是 Claude） | DGX（0.23.5，本機 Qwen4）：整段，呼叫者是 Claude；改引擎檔、用指令讀角色檔被拒；工作到一半 `close`，工作有停；`retry` 換新 profile。Windows（0.23.5，本機 Qwen4）：整段，呼叫者是 Claude；改引擎檔、讀角色檔、在角色資料夾新增檔案被拒；多個 worker 同時跑、先後結案，工作有停、背景程式有收掉 |
 
 - 改引擎檔只試過編輯工具，沒試 shell（本來就不擋）。
 - 電腦很忙時：DGX 測過開 20 次 opencode 和送 4 次退回，都送到。Windows 沒測。
 - `retry`：真的 worker 上只有上面三次（Cursor 呼叫 opencode、Claude 換成 agy、Hermes 重開）；其餘只有自動測試。
 - 角色的 MCP server：這張表沒有涵蓋。
-- Hermes 沒測過：Windows、OAuth 登入的模型、`permission_mode: ask`、從 `--cli` 介面派工（門鈴會重複送）。
+- Hermes 沒測過：在 Windows 當呼叫者、Windows 上 profile 刪不掉時的補刪（只有自動測試）、OAuth 登入的模型、`permission_mode: ask`、從 `--cli` 介面派工（門鈴會重複送）。
