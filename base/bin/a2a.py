@@ -32,6 +32,7 @@ from a2a_lib.protocol import (  # noqa: E402
     cmd_save_eval, cmd_send, cmd_status, cmd_watch,
 )
 from a2a_lib.budget import cmd_budget, cmd_verify  # noqa: E402
+from a2a_lib.card import DECISIONS, cmd_cards, cmd_decide, cmd_unclosed  # noqa: E402
 from a2a_lib.store import REPLY_STATUS, SEND_TYPES  # noqa: E402
 
 
@@ -52,6 +53,8 @@ def main():
     p.add_argument("--agent", help="override runtime.default.agent")
     p.add_argument("--model", help="override runtime.default.model")
     p.add_argument("--workspace", help="override the role workspace")
+    p.add_argument("--candidate", metavar="FOLDER", help="try a changed copy of the role: its files, settings and checks; "
+                   "runs go to enhance_<role>_temp and stay out of cards and history (top-level pane only)")
     p.add_argument("--direction", choices=["right", "down"])
     p.add_argument("--from-run", help="caller's own run dir (workers); omitted = the top-level pane (no role)")
     p.add_argument("--var", action="append", default=[], metavar="NAME=VALUE", help="override a declared role var (repeatable)")
@@ -165,7 +168,29 @@ def main():
     p = sub.add_parser("history", help="review table of one role's runs")
     p.add_argument("role")
     p.add_argument("--all", action="store_true", help="include runs from before history was recorded")
+    p.add_argument("--candidate", action="store_true", help="the trial runs of candidate copies instead")
     p.set_defaults(fn=cmd_history)
+
+    p = sub.add_parser("cards", help="cards of closed runs that wait for a decision, in every workspace")
+    p.add_argument("role", nargs="?")
+    p.add_argument("--backfill", action="store_true", help="first make cards for closed runs that have none waiting and no decision")
+    p.add_argument("--since", help="with --backfill: only runs created at/after this ISO date")
+    p.add_argument("--json", action="store_true", help="the whole cards")
+    p.set_defaults(fn=cmd_cards)
+
+    p = sub.add_parser("decide", help="record what came of one or more runs of a role; takes their cards off the list")
+    p.add_argument("role")
+    p.add_argument("runs", nargs="+", metavar="run")
+    p.add_argument("--version", required=True, help="role version the decision belongs to")
+    p.add_argument("--decision", required=True, choices=DECISIONS)
+    p.add_argument("--reason")
+    p.set_defaults(fn=cmd_decide)
+
+    p = sub.add_parser("unclosed", help="runs that finished, failed or got stuck but were never closed")
+    p.add_argument("role", nargs="?")
+    p.add_argument("--hours", type=float, default=0, help="only when waiting at least this long")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(fn=cmd_unclosed)
 
     p = sub.add_parser("roles", help="list registered role packages")
     p.set_defaults(fn=cmd_roles)

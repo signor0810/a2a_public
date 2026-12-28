@@ -327,7 +327,10 @@ def update_meta(run, fn):
     run = Path(run)
     with locked(run / "meta.json"):
         meta = load_meta(run)
+        before = meta.get("status")
         fn(meta)
+        if meta.get("status") != before:
+            meta["status_since"] = now()
         _save_meta(run, meta)
         return meta
 
@@ -339,6 +342,7 @@ def init_meta(run, meta, initial_msg=None):
         if initial_msg is not None:
             direction, mtype, body, delivered = initial_msg
             add_message_locked(run, meta, direction, mtype, body, delivered=delivered)
+        meta["status_since"] = now()
         _save_meta(run, meta)
         return meta
 
@@ -532,6 +536,18 @@ def role_assets(rc, pkg):
     return out
 
 
+def run_assets(rc, role, candidate=None):
+    """role_assets() for a run. A candidate copy uses its own assets; a read-only one it does not have (assets/ is
+    often not in git) comes from the registered package. A writable one never does: a trial must not change it."""
+    out = role_assets(rc, candidate or role_pkg(role))
+    if candidate:
+        registered = role_assets(rc, role_pkg(role))
+        for n, a in out.items():
+            if not a["write"] and not a["unresolved"] and not Path(a["path"]).exists():
+                out[n] = registered[n]
+    return out
+
+
 def asset_fingerprint(path):
     p = Path(path)
     if not p.exists():
@@ -568,6 +584,11 @@ def role_ws(role, override=None):
         die(f"workspace of role '{role}' is a Windows path on this machine: {ws} "
             "(set workspace_fallback in the local config, see base/MACHINE_SETUP.md)")
     return Path(ws).expanduser().resolve()
+
+
+def candidate_ws(role):
+    """Where trial runs of a changed copy go: next to the role's own workspace."""
+    return role_ws(role).parent / f"enhance_{role}_temp"
 
 
 def role_mcp(snap):

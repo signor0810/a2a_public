@@ -283,6 +283,7 @@ class RedTeamFixTests(unittest.TestCase):
             old = self.call(a2a, "intern")
             fx.run_cli(a2a, ["close", old["run_id"], "--verdict", "abandoned"])
             _set_meta(old["run_dir"], closed="2000-01-01T00:00:00+00:00")
+            fx.run_cli(a2a, ["decide", "intern", old["run_id"], "--version", "1", "--decision", "seen"])
             parent = self.call(a2a, "intern")  # open tree: its closed child must be kept
             kid = self.call(a2a, "runner", "--from-run", parent["run_dir"])
             fx.run_cli(a2a, ["close", kid["run_id"], "--verdict", "abandoned"])

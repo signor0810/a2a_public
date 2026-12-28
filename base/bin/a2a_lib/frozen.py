@@ -40,12 +40,17 @@ def copy_pkg(pkg, dest):
     ])
 
 
-def pkg_info(role):
-    pkg = role_pkg(role)
+def pkg_info(role, pkg=None):
+    """pkg: a candidate copy of the role instead of the registered package."""
+    ver = (role_cfg(role) if pkg is None else pkg_cfg(pkg)).get("version")
+    pkg = Path(pkg or role_pkg(role))
     sha, dirty = pkg_state(pkg)
-    ver = role_cfg(role).get("version")
     return {"version": ver, "sha": sha, "dirty": bool(dirty), "source": pkg.as_posix(),
             "tag": f"v{ver}-{sha or 'nogit'}" + ("-dirty" if dirty else "")}
+
+
+def pkg_cfg(pkg):
+    return yaml.safe_load((Path(pkg) / "role.yaml").read_text(encoding="utf-8")) or {}
 
 
 def tree_hash(folder):
@@ -87,15 +92,18 @@ def _read(f):
         return None
 
 
-def freeze(run, role):
-    """Keep the registered package of `role` for `run`. Works for uncommitted changes and without git."""
+def freeze(run, role, candidate=None):
+    """Keep the registered package of `role` (or the candidate copy) for `run`. Works for uncommitted changes and
+    without git."""
     PKGS.mkdir(parents=True, exist_ok=True)
     RECORDS.mkdir(parents=True, exist_ok=True)
     with tmp_dir() as d:
         tmp = d / "role"        # not d itself: copying a folder also copies its age, and cleanup() goes by age
-        copy_pkg(role_pkg(role), tmp)
+        copy_pkg(candidate or role_pkg(role), tmp)
         digest = tree_hash(tmp)
-        rec = {"run": Path(run).resolve().as_posix(), "role": role, "hash": digest, "taken": now(), **pkg_info(role)}
+        rec = {"run": Path(run).resolve().as_posix(), "role": role, "hash": digest, "taken": now(), **pkg_info(role, candidate)}
+        if candidate:
+            rec["candidate"] = Path(candidate).as_posix()
         with locked(FROZEN / "index", timeout=30.0, stale=60.0):
             dest = pkg_dir(digest)
             if dest.exists() and tree_hash(dest) != digest:
@@ -104,6 +112,27 @@ def freeze(run, role):
                 os.replace(tmp, dest)
             atomic_write_json(_record_file(run), rec)
     return rec
+
+
+def candidate_of(run, meta=None):
+    """The folder of the candidate copy this run tries out, or None. meta.json only counts without a record."""
+    rec = _read(_record_file(run))
+    return (rec if rec else meta or {}).get("candidate")
+
+
+def candidate_dirs():
+    """Candidate copies that open runs started from."""
+    out = set()
+    for f in RECORDS.glob("*.json") if RECORDS.is_dir() else []:
+        rec = _read(f)
+        if not rec or not rec.get("candidate") or not Path(rec["candidate"]).is_dir():
+            continue
+        try:
+            if json.loads((Path(rec["run"]) / "meta.json").read_text(encoding="utf-8")).get("status") != "closed":
+                out.add(Path(rec["candidate"]))
+        except (OSError, ValueError):
+            continue
+    return out
 
 
 def lookup(run, meta=None, check=True):

@@ -15,7 +15,7 @@ from a2a_lib import budget as bg
 from a2a_lib import frozen
 from a2a_lib import herdr as herdr_mod
 from a2a_lib.adapters import get_adapter
-from a2a_lib.card import build_card, write_card
+from a2a_lib.card import UNCLOSED, build_card, closing_record, decisions, waiting_hours, write_card
 from a2a_lib.herdr import (
     PANE_ENV, agent_gone, agent_info, agent_state, herdr, live_panes, notify, ring, screen,
 )
@@ -24,8 +24,8 @@ from a2a_lib.store import (
     active_runs_remove, add_message_locked, all_runs, append_ws_index, asset_fingerprint,
     atomic_write_text, body_from, clear_pane_run, die, find_team, index_add, init_meta, journal,
     last_activity, list_notify_projects, load_meta, load_team, locked, my_run, now, parse_front_matter,
-    parse_var_args, read_events, read_index, read_master_pane, record_master_pane,
-    register_notify_project, reindex_active_runs, resolve_role_vars, resolve_run, role_assets, role_cfg, engine_skills,
+    candidate_ws, parse_var_args, read_events, read_index, read_master_pane, record_master_pane,
+    register_notify_project, reindex_active_runs, resolve_role_vars, resolve_run, role_cfg, run_assets, engine_skills,
     role_mcp, role_model, role_pkg, role_ws, run_label, scan_ancestors, set_log_run, update_meta,
     write_events,
 )
@@ -311,7 +311,7 @@ def launch(run, meta, agent_key, model, direction):
         journal(run, f"[a2a] 角色需要 MCP {sorted(mcp)}，但 a2a.config.yaml 的 {agent_key} 沒有設定 mcp:")
         return False, f"agent '{agent_key}' cannot load MCP servers {sorted(mcp)}"
 
-    assets = role_assets(yaml.safe_load((snap / "role.yaml").read_text(encoding="utf-8")), role_pkg(meta["role"]))
+    assets = run_assets(yaml.safe_load((snap / "role.yaml").read_text(encoding="utf-8")), meta["role"], frozen.candidate_of(run, meta))
     bad = [f"{n}（{a['path']}）" for n, a in assets.items() if a["unresolved"] or not Path(a["path"]).exists()]
     if bad:
         meta.update(update_meta(run, lambda m: m.update({
@@ -472,6 +472,25 @@ def launch(run, meta, agent_key, model, direction):
     return ok, res
 
 
+def _candidate(a, parent):
+    """The folder given with --candidate, checked; None for a normal call."""
+    if not getattr(a, "candidate", None):
+        return None
+    if parent:      # its role.yaml decides permissions, and a worker can write one
+        die("--candidate is only for the top-level pane, not for a worker", 2)
+    pkg = Path(a.candidate).expanduser().resolve()
+    if not (pkg / "role.yaml").is_file():
+        die(f"--candidate: no role.yaml in {pkg.as_posix()}", 2)
+    if pkg == role_pkg(a.role):
+        die("--candidate must be a copy, not the registered role itself", 2)
+    name = frozen.pkg_cfg(pkg).get("name")
+    if name != a.role:
+        die(f"--candidate: that folder is role '{name}', not '{a.role}'", 2)
+    if a.workspace and Path(a.workspace).expanduser().resolve() == role_ws(a.role):
+        die("--candidate: do not use the role's own workspace; leave --workspace out", 2)
+    return pkg
+
+
 def cmd_call(a):
     a.role = a.role.lower()  # role names are lowercase; accept `a2a call NewsCollecter`
     parent = my_run(a)
@@ -489,8 +508,9 @@ def cmd_call(a):
     a.agent = a.agent or ov.get("agent")
     if not a.model and a.agent == ov.get("agent", a.agent):
         a.model = ov.get("model")
-    a.workspace = a.workspace or ov.get("workspace")
-    rc = role_cfg(a.role)
+    candidate = _candidate(a, parent)
+    a.workspace = a.workspace or (candidate_ws(a.role).as_posix() if candidate else ov.get("workspace"))
+    rc = frozen.pkg_cfg(candidate) if candidate else role_cfg(a.role)
 
     cb = rc.get("callable_by")
     if cb and "master" in cb:
@@ -531,7 +551,7 @@ def cmd_call(a):
         root_budget = bg.resolve_budget(team, getattr(a, "budget", None))
     if not a.no_launch:
         bg.preflight_model(want, role_model(rt, want, a.model))
-        bg.preflight_role(a.role, rc, want)
+        bg.preflight_role(a.role, rc, want, candidate)
 
     # Validate vars & task body BEFORE creating any run directory
     call_overrides = parse_var_args(getattr(a, "var", None) or [])
@@ -555,7 +575,7 @@ def cmd_call(a):
             break
     (run / "work").mkdir(parents=True)
     try:
-        role_ver = frozen.freeze(run, a.role)["version"]
+        role_ver = frozen.freeze(run, a.role, candidate)["version"]
     except (OSError, TimeoutError) as e:
         shutil.rmtree(run, ignore_errors=True)
         die(f"cannot keep a copy of role '{a.role}' for this run: {e}", 2)
@@ -595,11 +615,13 @@ def cmd_call(a):
     }
     if root_budget is not None:
         meta["budget"] = root_budget
+    trial = {"candidate": candidate.as_posix()} if candidate else {}
+    meta.update(trial)
     (run / "task.md").write_text(task, encoding="utf-8")
     (run / "journal.md").write_text(f"# Journal — {meta['run_id']}\n\n角色 {a.role}，由 {me or '最上層'} 呼叫。\n", encoding="utf-8")
     meta = init_meta(run, meta, initial_msg=("down", "task", task, True))
     active_runs_add(run)
-    index_add({"path": run.as_posix(), "run_id": meta["run_id"], "role": a.role, "parent": caller["run"], "created": meta["created"]})
+    index_add({"path": run.as_posix(), "run_id": meta["run_id"], "role": a.role, "parent": caller["run"], "created": meta["created"], **trial})
     append_ws_index(
         ws,
         {
@@ -612,6 +634,7 @@ def cmd_call(a):
             "model": want_model,
             "role_version": role_ver,
             "engine": bg.ENGINE_VERSION,
+            **trial,
         },
     )
     if parent:
@@ -715,12 +738,12 @@ def cmd_close(a):
     still = [c for c in meta["children"] if load_meta(c)["status"] != "closed"]
     if still and not a.force:
         die(f"children still open (close them first, or --recursive / --force): {still}")
-    warnings, verify_ok = [], None
+    warnings, verified = [], None
     if a.verdict == "accepted":
         if not getattr(a, "no_verify", False) and bg.verify_specs(run):
             # Always re-run at accept: a cached {"ok": true} lives in meta.json, which the worker can write.
             rec = bg.run_verify(run)
-            verify_ok = rec["ok"]
+            verified = {"ok": rec["ok"], "verify_sha": bg.verify_sha(rec), "ts": rec["ts"]}
             meta = update_meta(run, lambda m: m.update({"verify": bg.verify_meta(rec)}))
             if not rec["ok"]:
                 bad = [r["cmd"] for r in rec["results"] if not r["ok"]]
@@ -784,11 +807,13 @@ def cmd_close(a):
         warnings += no_usage
     except Exception as e:  # usage is informational; never block a close
         journal(run, f"[a2a] token 用量讀取失敗：{e}")
-    card = {}
+    record, worker, card = closing_record(run, meta, verified), None, None
     try:
-        card = build_card(run, meta, verify_ok=verify_ok, keep_absorbed=closed_before)
-        card["warnings"] += no_usage
-        write_card(run, card)
+        card = build_card(run, meta, verified, no_usage)
+        worker, record["warnings"] = card["card"], card["warnings"]
+        # a trial has nothing to decide, and a run closed again keeps the decision it already has
+        waits = "candidate" not in card and not (closed_before and Path(run).name in decisions(meta["ws"]))
+        write_card(run, card, pending=waits)
     except Exception as e:  # the card is for later review; never block a close
         journal(run, f"[a2a] run 卡寫入失敗：{e}")
     active_runs_remove(run)
@@ -798,27 +823,8 @@ def cmd_close(a):
         Path(meta["ws"]),
         {
             "event": "close",
-            "run": Path(run).name,
-            "closed": meta["closed"],
-            "verdict": a.verdict,
-            "duration_s": meta["duration_s"],
-            "feedback_rounds": meta["feedback_rounds"],
-            "human_interventions": meta["human_interventions"],
-            "violations": len(meta.get("violations", [])),
-            "role_version": meta.get("role_version"),
-            "role_sha": meta.get("role_sha"),
-            "usage": (meta.get("usage") or {}).get("total"),
-            "worker": card.get("worker"),       # also here: `a2a prune` deletes the run folder with its card
-            "warnings": card.get("warnings"),
-            "attempts": [
-                {
-                    "agent": x["agent"],
-                    "model": x["model"],
-                    "session_id": x.get("session_id"),
-                    "outcome": x.get("outcome"),
-                }
-                for x in meta["attempts"]
-            ],
+            **record,
+            "card": worker,         # also here: `a2a prune` deletes the run folder with its card
         },
     )
     out = {"run_id": meta["run_id"], "status": "closed", "verdict": a.verdict}
@@ -827,6 +833,8 @@ def cmd_close(a):
     if getattr(a, "save_eval", False):
         if a.verdict != "accepted":
             warnings.append("--save-eval ignored: only accepted runs become eval cases")
+        elif frozen.candidate_of(run, meta):
+            warnings.append("--save-eval ignored: a candidate run does not change the registered role")
         else:
             out["eval_case"] = bg.save_eval(run, meta).as_posix()
     if warnings:
@@ -841,6 +849,8 @@ def cmd_save_eval(a):
     meta = load_meta(run)
     if meta.get("verdict") != "accepted":
         die(f"{meta['run_id']} is not closed as accepted (verdict={meta.get('verdict')})", 2)
+    if frozen.candidate_of(run, meta):
+        die("this run tried out a candidate copy; it does not become a case of the registered role", 2)
     print(json.dumps({"run_id": meta["run_id"], "eval_case": bg.save_eval(run, meta).as_posix()}, ensure_ascii=False))
 
 
@@ -1302,6 +1312,7 @@ def cmd_list(a):
     def show(m, d):
         flags = f" [{m['project']}]" if m.get("project") else ""
         flags += " ORPHAN" if m.get("orphan") else ""
+        flags += " CANDIDATE" if m.get("candidate") else ""
         flags += f" pending={len(m['pending'])}" if m.get("pending") else ""
         if d == 0 and m.get("budget") and not m.get("parent_run"):
             flags += f" tree={len(bg.tree_runs(m['path']))}/{m['budget'].get('max_tree_runs') or '∞'}"
@@ -1330,6 +1341,20 @@ def alert(run, meta, what):
 _watch_ticks = 0
 
 
+def _remind_unclosed(run, meta):
+    """Tell the caller once that a finished run was left open. Runs from before 5.6.0 are left alone: they do not
+    know since when, and all of them would ring at once."""
+    limit = float((CFG.get("watch") or {}).get("unclosed_alert_h", 24) or 0)
+    since = meta.get("status_since")
+    if not limit or not since or meta["status"] not in UNCLOSED or meta.get("depth") == 0 or waiting_hours(meta) <= limit:
+        return False
+    what = f"unclosed：{since} 起狀態是 {meta['status']}，一直沒有結案。請驗收後 a2a close，或用 a2a unclosed 看全部"
+    if what in (meta.get("alerted") or {}):
+        return False
+    _emit_alerts(run, [what])
+    return True
+
+
 def watch_once():
     global _watch_ticks
     _watch_ticks += 1
@@ -1352,6 +1377,9 @@ def watch_once():
                 _emit_alerts(r, [wa[1]])
             meta = update_meta(r, lambda m: m.update({"budget_wall_alerted": wa[0]}))
             report.append(f"{meta['run_id']}: {wa[1]}")
+        if _remind_unclosed(r, meta):
+            report.append(f"{meta['run_id']}: reminded the caller, {meta['status']} but not closed")
+            meta = load_meta(r)
         viol = bool(assets_guard(r, meta))
         if viol:
             report.append(f"{meta['run_id']}: read-only asset VIOLATION")

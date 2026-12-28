@@ -17,7 +17,7 @@ import yaml
 
 from a2a_lib.store import CFG, ROOT, die, load_meta, now, role_pkg
 
-ENGINE_VERSION = "5.4.0"
+ENGINE_VERSION = "5.6.0"
 PROTOCOL_VERSION = 3
 
 # ---------------------------------------------------------------- budget
@@ -205,18 +205,27 @@ def preflight_model(agent_key, model):
         die(f"preflight: model {eff!r} is not in `{agent_key} models`{hint} (check with `a2a doctor --role <role>`)", 2)
 
 
-def preflight_role(role, rc, agent_key):
+def preflight_role(role, rc, agent_key, candidate=None):
     """MCP support and asset existence, checked before any run directory is created."""
     from a2a_lib.adapters import get_adapter
-    from a2a_lib.store import role_assets, role_mcp
-    pkg = role_pkg(role)
+    from a2a_lib.store import role_mcp, run_assets
+    pkg = candidate or role_pkg(role)
     mcp = role_mcp(pkg)
     if mcp and not get_adapter(agent_key).capabilities()["supports_mcp"]:
         die(f"preflight: role '{role}' needs MCP {sorted(mcp)}, but agent '{agent_key}' has no mcp: setting", 2)
-    assets = role_assets(rc, pkg)
+    assets = run_assets(rc, role, candidate)
     bad = [f"{n}（{x['path']}）" for n, x in assets.items() if x["unresolved"] or not Path(x["path"]).exists()]
     if bad:
-        die(f"preflight: missing assets for role '{role}': {bad}", 2)
+        hint = " (a writable asset must be in the candidate copy itself: copy it there)" if candidate else ""
+        die(f"preflight: missing assets for role '{role}': {bad}{hint}", 2)
+    if candidate:
+        real = role_pkg(role)
+        for n, x in assets.items():
+            p = Path(x["path"]).resolve()
+            if x["write"] and p.is_relative_to(real):
+                die(f"preflight: writable asset '{n}' of the candidate is inside the registered role: {p.as_posix()}", 2)
+            if x["write"] and not p.is_relative_to(Path(candidate)):
+                print(f"a2a warning: 候選版可以寫 {n}（{p.as_posix()}），正式角色可能也用同一份", file=sys.stderr)
 
 
 # ---------------------------------------------------------------- versions
@@ -312,7 +321,12 @@ def run_verify(run, timeout=600):
 def verify_meta(rec):
     """What meta.json keeps of a verify result."""
     return {"ts": rec["ts"], "ok": rec["ok"], "n": len(rec["results"]),
-            "role_version": rec["role"]["version"], "role_sha": rec["role"]["sha"]}
+            "role_version": rec["role"]["version"], "role_sha": rec["role"]["sha"], "verify_sha": verify_sha(rec)}
+
+
+def verify_sha(rec):
+    """Which content the checks came from: the frozen role's hash, or the commit for a run without one."""
+    return (rec["role"].get("hash") or "")[:12] or rec["role"]["sha"]
 
 
 def _run_specs(run, pkg, timeout):

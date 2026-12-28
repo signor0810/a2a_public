@@ -24,26 +24,15 @@
 |---|---|---|
 | 只換模型 | `call --agent --model` | 平常的工作區，卡照常算 |
 | 做到一半掛了、額度用完 | `retry` | 原本的 run |
-| 改了角色內容，要試跑 | `call --candidate`（E-19） | 另一個工作區，不產生待處理的卡 |
+| 改了角色內容，要試跑 | `call --candidate` | 另一個工作區，不產生待處理的卡 |
 
-第 1 批（E-10～E-14）、第 2 批（E-15、E-16、E-32 的兩項）已完成，見 [DEV.md](DEV.md)「已有的功能」。
+第 1 批（E-10～E-14）、第 2 批（E-15、E-16、E-32 的兩項）、第 3 批（E-17～E-21、E-28）已完成，見 [DEV.md](DEV.md)「已有的功能」。
 
-### Grok 轉接（第 2 批合併後、第 3 批之前）
+### Grok 轉接（另一個分支，等實測）
 
 | id | 項目 | 做法 | 完成條件 |
 |---|---|---|---|
 | E-35 | Grok 轉接層（呼叫者和 worker） | Cursor CLI 會自動換成 Grok，`cursor-agent` 也改指到它。以 cursor 轉接為底，先實測再改這幾處：對話編號（用 `--session-id` 指定）、唯讀保護（用 Grok 的 deny 規則，文件沒提到會讀 `.cursor/cli.json`）、自動核准、信任資料夾、MCP、用量。舊的 cursor 轉接保留；`cursor-agent` 其實是 Grok 時要報錯，不能照跑 | Grok 呼叫 opencode、Claude 呼叫 Grok 各跑完 call → feedback → retry → close；Grok worker 改角色檔被拒；用量有數字 |
-
-### 第 3 批：角色改版流程
-
-| id | 項目 | 做法 | 完成條件 |
-|---|---|---|---|
-| E-17 | run 卡集中到待處理區（原 E-2） | 結案時卡放進角色工作區的待處理區。內容＝結案紀錄（`run`、`closed`、`verdict`、`duration_s`、`feedback_rounds`、`human_interventions`、`autonomous_decisions`、`violations`、`role_version`、`role_sha`、`usage`、`drafts`、`warnings`、`attempts`）＋`verify`（`ok`、`verify_sha`、時間）、`files`、`backfilled`（補做的才有）。worker 小卡放 `card`：`card`（固定 1）、`made_new`、`skills_draft`、`validation_draft`、`summary`、`evidence`（一段文字）。舊格式的卡要讀得懂，並能替舊 run 補卡。`call --workspace` 會讓卡分散，列清單時要跨工作區找 | 新格式結案沒有警告；舊卡讀得到；放在別的工作區的 run 也列得出來 |
-| E-28 | 計算 worker 自主決定的次數 | 和 E-17 一起做，填進卡的 `autonomous_decisions` | 有自主決定的 run → 卡上的次數對得上 |
-| E-18 | 記下每張卡的決定 | 指令給角色版本、一或多個 run、決定（`adopted`／`rejected`／`regression`／`seen`）、可選的理由。索引加一行（整張卡、決定、理由、版本、commit），再移除待處理的卡；run 不動。`prune` 不刪還有待處理卡的 run。沒結案、候選版、找不到的 run 跳過並警告；版本不同或有未 commit 改動照做並警告；一個都沒成功就回錯誤碼 | 關 3 個 run、記 2 個 → 清單剩 1，索引多 2 行，`prune` 不刪剩下那個 |
-| E-19 | 候選版試跑（原 E-3） | `call --candidate <角色複本>`：快照、設定、驗收都用複本；預設工作區是 `enhance_<角色>_temp`；標記為候選，不進待處理區，也不算進正式統計。不用先進版 | 複本改了驗收 → 跑的是新的驗收；正式角色和正式工作區都沒有變 |
-| E-20 | 列出做完但沒結案的 run（原 E-1） | 可給角色、最少幾小時；包含做完、失敗、卡住的 | 交件後出現，結案後消失 |
-| E-21 | 太久沒結案提醒一次 | `a2a watch`：超過設定的小時數（預設 24）→ 呼叫者 pane 和桌面各提醒一次 | 25 小時的 run：第一次提醒，第二次不再提醒 |
 
 ### 第 4 批：保護與方便
 

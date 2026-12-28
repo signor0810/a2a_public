@@ -50,7 +50,7 @@
   },
   "depth": 1,
   "duration_s": 0,
-  "engine": "5.4.0",
+  "engine": "5.6.0",
   "feedback_rounds": 0,
   "human_interventions": 0,
   "mcp_servers": [
@@ -77,6 +77,7 @@
   "role_version": 6,
   "run_id": "stock_data_collector/20261206-120000_claude-sonnet_0001",
   "status": "closed",
+  "status_since": "2026-12-06T12:00:00+08:00",
   "team": "<TMP>/projTest/a2a_team.yaml",
   "updated": "2026-12-06T12:00:00+08:00",
   "usage": {

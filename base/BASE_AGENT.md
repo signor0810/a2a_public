@@ -74,16 +74,18 @@ a2a reply --type result      --file work/result.md         --run <run>   # 必�
 
 ## 6. 記錄
 
-- `journal.md` 記：決策、問題、解法、死路、`[人類介入]`、`[feedback #N]`。不要記流水帳。可以用 `a2a note "…" --run <run>`。
-- `retro.md`（交件前必寫）。**第一行就是 `---`**，五欄都要寫，前面不能有標題或空行；引擎用它產生 run 卡：
+- `journal.md` 記：決策、問題、解法、死路、`[人類介入]`、`[自主決定]`、`[feedback #N]`。不要記流水帳。可以用 `a2a note "…" --run <run>`。
+- **自己決定的事要標記**：任務沒寫清楚、你沒問就自己選了做法時，在 journal 寫一行 `[自主決定] <選了什麼，為什麼>`，一個決定一行。引擎會數行數，寫進 run 卡。
+- `retro.md`（交件前必寫）。**第一行就是 `---`**，前面不能有標題或空行；開頭是小卡，六欄都要寫，引擎用它產生 run 卡：
 
 ```markdown
 ---
-new: true                      # 這次有沒有做出以後能重用的新東西；沒有就寫 false，下面兩個清單寫 []
-new_skills: [foo]              # 新 skill 的名稱，要和 skills_draft/<name>/ 一致
-new_checks: []                 # 新的驗證方法名稱
+card: 1                        # 固定寫 1
+made_new: true                 # 這次有沒有做出以後能重用的新東西；沒有就寫 false，下面兩個清單寫 []
+skills_draft: [foo]            # 新 skill 的名稱，要和 skills_draft/<name>/ 一致
+validation_draft: []           # 新的驗證方法名稱
 summary: "一句話，這次改了什麼"   # 用引號包起來
-evidence: [work/compare.md]    # 證據檔案，相對於 run 目錄；沒有就寫 []
+evidence: "work/compare.md：3 筆都對"   # 一段文字：看哪個檔案、哪裡能證明；沒有就寫 ""
 ---
 ## 這次做了什麼
 ## 卡住或繞路的地方，以及怎麼解決

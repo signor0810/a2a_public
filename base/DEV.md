@@ -32,7 +32,7 @@
 | `bin/a2a_lib/admin.py` | `history／roles／install-role／team／setup／doctor／usage／prune／dev` |
 | `bin/a2a_lib/evolve.py` | `new-role` |
 | `bin/a2a_lib/frozen.py` | 開 run 時凍結角色：存放、檢查、清理 |
-| `bin/a2a_lib/card.py` | 結案時的 run 卡 `card.json` |
+| `bin/a2a_lib/card.py` | run 卡、待決定區、`cards／decide／unclosed` |
 | `bin/a2a_lib/budget.py` | 預算、派工前預檢、版本、`verify`、`save-eval` |
 | `bin/a2a_lib/herdr.py` | 唯一呼叫 `herdr` 的地方；門鈴、信任對話框 |
 | `bin/a2a_lib/usage.py` | transcript 的 token 解析 |
@@ -79,6 +79,12 @@
 | 送不進話時在 pane 打字 | 只有 Herdr 回 `agent_not_ready` 而且狀態明確才用（ENGINE_CONTRACT §9） | 5.4.0 | E-16 |
 | 共用資產被改，每個 run 都通知 | 各自通知自己的呼叫者 | 5.4.0 | E-32 a |
 | 工作區有殘留設定就不啟動 | 只擋沒有隔離、而且會讀上層資料夾的 agent；`clean-ws` 不動使用中的工作區 | 5.4.0 | E-32 b |
+| run 卡等人決定 | 結案時卡也放進 `<工作區>/_cards/`；`cards` 列出、`--backfill` 補舊的；`prune` 不刪等決定的 run（ENGINE_CONTRACT §11） | 5.6.0 | E-17 |
+| 數 worker 自主決定的次數 | journal 的 `[自主決定]` | 5.6.0 | E-28 |
+| 記下每張卡的決定 | `decide`，寫進 `_index.jsonl` | 5.6.0 | E-18 |
+| 候選版試跑 | `call --candidate <角色複本>`（ENGINE_CONTRACT §5） | 5.6.0 | E-19 |
+| 列出沒結案的 run | `unclosed [角色] [--hours N]` | 5.6.0 | E-20 |
+| 太久沒結案提醒一次 | `watch`，本機設定 `watch.unclosed_alert_h`（ENGINE_CONTRACT §3） | 5.6.0 | E-21 |
 
 ## 怎麼測試
 

@@ -35,6 +35,7 @@ preflight:
 watch:
   interval_s: 20
   idle_alert_min: 15                  # 角色沒設 limits.idle_alert_min 時的預設
+  unclosed_alert_h: 24                # 做完、失敗或卡住超過幾小時還沒結案，提醒呼叫者一次；0 = 不提醒
 
 # 信任對話框：在角色工作區啟動時，畫面出現 detect 任一字串，就把游標移到 accept 那一項並按 Enter
 trust_dialog:

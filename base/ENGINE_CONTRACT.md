@@ -17,13 +17,13 @@
 | `result.md` | a2a（`reply --type result`） | 交件 |
 | `skills_draft/` | worker | 提案中的 skill |
 | `role/` | a2a | 角色快照（§5） |
-| `card.json` | a2a（結案時） | run 卡：引擎記的事實、`retro.md` 的五欄、警告（`card.py`） |
+| `card.json` | a2a（結案時） | run 卡（§11） |
 | `.a2a/` | a2a | 各 agent 的設定與 MCP 檔 |
 | `.claude/`、`.agents/`、`.cursor/`、`.opencode/`、`opencode.json` | a2a | 依 agent 放的 skill 與設定 |
 | `herdr.log`、`transcript*.txt`、`sessions/` | a2a | pane 紀錄、session transcript |
 | `verify.json` | a2a | verify 結果，和用了哪一版角色的檢查 |
 
-其他位置：`<workspace>/_index.jsonl`（開始與結案各一行）；`<專案>/.a2a/events/`（`notify`）；`base/state/`（`runs.jsonl`、`active_runs.json`、`pane_runs.json`、`ring/`、`models_cache.json`、`frozen/`（凍結的角色，§5））；`base/logs/herdr-*.log`。
+其他位置：`<workspace>/_index.jsonl`（開始、結案、`decide` 各一行）；`<workspace>/_cards/`（還沒決定的 run 卡，§11）；`<專案>/.a2a/events/`（`notify`）；`base/state/`（`runs.jsonl`、`active_runs.json`、`pane_runs.json`、`ring/`、`models_cache.json`、`frozen/`（凍結的角色，§5））；`base/logs/herdr-*.log`。
 
 ## 2. `meta.json` 欄位
 
@@ -35,6 +35,8 @@
 | `engine`、`protocol`、`project`、`team` | 引擎版本、所屬專案 |
 | `caller{role,run,pane}`、`parent_run`、`children`、`depth` | 呼叫樹 |
 | `status`、`verdict`、`reviewed`、`orphan` | 狀態（§3） |
+| `status_since` | 進入目前狀態的時間；5.6.0 以前的 run 沒有 |
+| `candidate` | 候選版試跑：複本的資料夾（§5）；一般的 run 沒有 |
 | `agent`、`pane` | 目前的 agent 名稱與 pane |
 | `attempts[]` | `n, agent, model, cwd, command, started, ended, pane, agent_name, outcome, session_id, session_file, env` |
 | `msg_seq`、`cursor{caller,callee}`、`pending` | 訊息序號、已讀位置、送不到的門鈴 |
@@ -61,6 +63,7 @@
 | 未結案 | 呼叫者 `send` | `working`（`feedback` 會累加 `feedback_rounds`） |
 | 進行中 | `watch`：agent 不見，或閒置超過 `idle_alert_min` 且沒有子 run 在跑 | `stalled` |
 | 進行中 | `watch`：agent 停在對話框 | `needs_human` |
+| `done, failed, stalled, needs_human, boot_failed, launch_failed` | `watch`：超過 `watch.unclosed_alert_h`（預設 24，0＝關）還沒結案 | 不變；提醒呼叫者 pane 和桌面一次。狀態變了才會重新計時。沒有 `status_since` 的舊 run 不提醒，用 `a2a unclosed` 看 |
 | 未結案 | `retry` | `retrying`，接著重新啟動 |
 | 未結案 | `close --verdict accepted／rejected／abandoned` | `closed` |
 
@@ -104,6 +107,17 @@
 - 凍結版不見或內容和紀錄的雜湊不符：`retry` 和驗收都拒絕並說明原因（自己檢查過可以 `close --no-verify`）。5.3.0 以前的 run 沒有凍結版：`retry` 和驗收用角色現在的內容並警告。
 - `prune --yes` 刪 run 時一起清；手動刪掉的 run 在下次 `prune --yes` 清。還有 run 在用的那份會留著。中斷後留在 `tmp/` 的複本，超過一天才清。
 - worker 的 deny 規則包含 `base/state/frozen/`。**擋一般修改，不擋刻意繞過**：worker 和引擎是同一個系統帳號，而且 opencode、cursor 的規則不管 shell。
+
+### 候選版（`call --candidate <角色複本>`）
+
+試跑改過的角色，不用先改正式角色或進版。
+
+- 凍結的是複本，所以快照、設定、`verify:`、`retry` 都用複本；複本的 `role.yaml` `name` 要和角色相同。紀錄在 `base/state/frozen/runs/` 的 `candidate`。
+- 工作區預設是角色平常工作區旁邊的 `enhance_<角色>_temp`，不看 team 的 `workspace`；指定成角色平常的工作區會被拒。team 的 agent、model 照用。
+- 只有最上層能用；worker 不行，因為複本的 `role.yaml` 決定權限。
+- `assets/`：用複本自己的。複本沒有的唯讀資產用正式角色的那份；可寫的資產一定要在複本裡，否則派工被拒。可寫資產指到兩者以外的位置時照跑並警告。
+- 不產生待決定的卡，不能存成回歸案例，`history` 和 `usage --role` 不計入（`history <角色> --candidate` 看試跑）。它派出的子 run 用正式角色，照常計入。
+- 試跑沒結案時，worker 的 deny 規則也包含那份複本。
 
 ## 6. 角色包保護（`adapters/__init__.py`、`protocol.py`）
 
@@ -205,3 +219,25 @@ opencode（v2、1.x）也會在 Herdr 報 `idle` 之後才畫好輸入框，電�
 **同一台裝了 v2 和 1.x** 時不要關隔離：兩者預設用同一個資料庫檔，1.x 會拒絕開 v2 的（`Database is not empty and has no session table`）。
 
 **還沒測過**：Cursor 當呼叫者、1.x 衍生版當 worker 的組合。DGX 測「Claude 呼叫公開的 1.x」，Windows 測「Cursor 呼叫 Claude 或 agy」；合起來只能在使用者的那個環境驗證。換到那裡先跑 `a2a doctor --agent opencode`。
+
+## 11. run 卡（`card.py`）
+
+結案時寫 `<run>/card.json`，同一份放進 `<workspace>/_cards/<run>.json` 等人決定。寫不進去只記在 `journal.md`，不擋結案。
+
+| 欄位 | 內容 |
+|---|---|
+| `card_version`、`role`、`path` | 2、角色、run 資料夾 |
+| 結案紀錄 | `run`、`closed`、`verdict`、`duration_s`、`feedback_rounds`、`human_interventions`、`autonomous_decisions`、`violations`（次數）、`role_version`、`role_sha`、`usage`（加總）、`drafts`（`skills_draft/` 裡有的）、`warnings` |
+| `attempts[]` | `agent`、`model`（指定的；`null`＝agent 自己的預設）、`models_used`（session 裡實際的模型）、`session_id`、`outcome` |
+| `verify` | `ok`（`null`＝沒有驗證）、`verify_sha`（檢查來自哪一份角色內容：凍結版雜湊前 12 字）、`ts` |
+| `files` | 要看這個 run 時讀哪些檔案，相對於 run |
+| `card` | worker 的小卡，取自 `retro.md` 開頭（`BASE_AGENT.md` §6）；沒寫是 `null` |
+| `backfilled` | `true`＝事後補的；其他卡沒有這欄 |
+| `candidate` | 只有候選版試跑有；這種卡不進 `_cards/` |
+
+- `_index.jsonl` 的結案那行＝結案紀錄、`attempts`、`verify`、`card`。5.6.0 以前是 `worker`，沒有 `card`、`drafts`、`verify`、`autonomous_decisions`。
+- `autonomous_decisions` 數 `journal.md` 裡有 `[自主決定]` 的行。
+- 舊格式讀得懂：`retro.md` 的五欄（`new`、`new_skills`、`new_checks`…）和 `card_version: 1` 的卡都會換成上面的欄位，沒有的是 `null`。
+- `a2a cards [角色]`：列出等決定的卡，會看每個角色的工作區和 `runs.jsonl` 記過的工作區。`--backfill`：替已結案、沒有決定、也沒有待決定卡的 run 補卡。
+- `a2a decide <角色> <run>… --version N --decision adopted|rejected|regression|seen [--reason …]`：先在 `_index.jsonl` 加一行 `decision`（整張卡、決定、理由、版本、角色 commit），再移除 `_cards/` 的那份；run 不動。沒結案、候選版、別的角色、找不到的 run 會跳過並警告；一個都沒成功回錯誤碼 1。同一個 run 再記一次會警告，以後面的為準。
+- `prune` 不刪卡還在等決定的 run。

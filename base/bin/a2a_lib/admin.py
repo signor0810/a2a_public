@@ -20,7 +20,7 @@ from a2a_lib.adapters import all_adapters, get_adapter
 from a2a_lib.budget import requires_problem
 from a2a_lib.herdr import PANE_ENV, agent_info, agent_state, herdr, live_panes, screen
 from a2a_lib.store import (
-    ASSETS_DIR, CFG, LOCAL_CONFIG, LOCAL_KEYS, REGISTRY, ROOT, SNAPSHOT_SKIP_TOP, TEAM_FILE, die, find_team, git, in_work_tree, is_foreign_path,
+    ASSETS_DIR, CFG, candidate_ws, LOCAL_CONFIG, LOCAL_KEYS, REGISTRY, ROOT, SNAPSHOT_SKIP_TOP, TEAM_FILE, die, find_team, git, in_work_tree, is_foreign_path,
     is_missing_path_var, load_team,
     master_tool, now, pkg_state, read_jsonl, register_role, registry, reindex_active_runs, resolve_role_vars, role_assets,
     role_cfg, role_mcp, role_model, role_pkg, role_ws, roles_root, scan_ancestors, session_vars,
@@ -32,7 +32,7 @@ SLASH_FILES = (".claude/commands/a2a.md", ".cursor/commands/a2a.md", ".opencode/
 
 def cmd_history(a):
     """One line per closed run of a role, from <workspace>/_index.jsonl."""
-    ws = role_ws(a.role)
+    ws = candidate_ws(a.role) if a.candidate else role_ws(a.role)
     f = ws / "_index.jsonl"
     if not f.exists():
         print("(no history)")
@@ -44,6 +44,8 @@ def cmd_history(a):
         if r.get("event", "start") != "start" and "event" in r:
             continue
         if "agent" not in r and not a.all:
+            continue
+        if bool(r.get("candidate")) != a.candidate:     # trials are not part of the role's record
             continue
         c = closes.get(r["run"], {})
         atts = c.get("attempts") or [{"agent": r.get("agent"), "model": r.get("model")}]
@@ -806,7 +808,7 @@ def cmd_doctor(a):
 def _recollect_usage(a):
     """Look for the session again and count its tokens, for closed runs that have none."""
     from a2a_lib import usage as U
-    from a2a_lib.card import read_card, write_card
+    from a2a_lib.card import rebuild, write_card
     from a2a_lib.store import load_meta, resolve_run, update_meta
     if a.target:
         runs = [resolve_run(a.target)]
@@ -838,11 +840,10 @@ def _recollect_usage(a):
             att.setdefault("ended", meta.get("closed"))
             att["session_file"] = get_adapter(att["agent"]).collect_session(meta, att, run / "sessions")
         u = U.run_usage(run, meta)
-        update_meta(run, lambda m: m.update({"attempts": meta["attempts"], "usage": u}))
-        left, card = U.missing(u, meta["attempts"]), read_card(run)
-        if card:
-            card["warnings"] = [w for w in card.get("warnings") or [] if not w.startswith(U.MISSING)] + left
-            write_card(run, card)
+        meta = update_meta(run, lambda m: m.update({"attempts": meta["attempts"], "usage": u}))
+        left = U.missing(u, meta["attempts"])
+        if (run / "card.json").is_file():
+            write_card(run, rebuild(run, meta))
         rows.append({"run_id": meta["run_id"], "filled": len(lacking) - len(left), "warnings": left})
     print(json.dumps(rows, ensure_ascii=False, indent=2))
 
@@ -893,7 +894,7 @@ def cmd_usage(a):
                 meta = json.loads(md.read_text(encoding="utf-8"))
             except ValueError:
                 continue
-            if meta.get("role") != role or not meta.get("attempts"):
+            if meta.get("role") != role or not meta.get("attempts") or meta.get("candidate"):
                 continue
             if a.since and meta.get("created", "") < a.since:
                 continue
@@ -927,8 +928,9 @@ def cmd_prune(a):
     from a2a_lib.store import LOGS, STATE, all_runs, atomic_write_text, load_meta, locked
     from a2a_lib.budget import tree_root, tree_runs
     from a2a_lib import frozen
+    from a2a_lib.card import pending_file
     cutoff = time.time() - a.days * 86400
-    runs, keep_reason = [], {}
+    runs, keep_reason, keep_card = [], {}, []
     for r in all_runs():
         try:
             m = load_meta(r)
@@ -948,6 +950,9 @@ def cmd_prune(a):
         if any(load_meta(t).get("status") != "closed" for t in tree_runs(root) if (Path(t) / "meta.json").exists()):
             keep_reason[r.as_posix()] = "tree still open"
             continue
+        if pending_file(r).is_file():
+            keep_card.append(r.as_posix())
+            continue
         runs.append(r)
     logs = sorted(p for p in LOGS.glob("herdr-*.log") if p.stat().st_mtime < cutoff) if LOGS.exists() else []
     size = sum(f.stat().st_size for r in runs for f in r.rglob("*") if f.is_file()) + sum(p.stat().st_size for p in logs)
@@ -956,6 +961,7 @@ def cmd_prune(a):
         "runs": [r.as_posix() for r in runs],
         "logs": [p.name for p in logs],
         "kept_open_tree": sorted(keep_reason),
+        "kept_card_waiting": sorted(keep_card),
         "bytes": size,
         "deleted": False,
     }
@@ -967,7 +973,7 @@ def cmd_prune(a):
         f = STATE / "runs.jsonl"
         if f.exists():  # drop index lines of runs that no longer exist
             with locked(f):
-                rows = [x for x in read_jsonl(f) if x.get("path") and (Path(x["path"]) / "meta.json").exists()]
+                rows = [x for x in read_jsonl(f) if x.get("path") and ((Path(x["path"]) / "meta.json").exists() or pending_file(x["path"]).is_file())]
                 atomic_write_text(f, "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in rows))
         reindex_active_runs()
         report["frozen_roles_deleted"] = frozen.cleanup()

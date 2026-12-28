@@ -1060,8 +1060,8 @@ $ a2a call NewsCollecter --text "幫我開啟新聞臺，給我連結，看最�
 <tr><td><code>journal.md</code></td><td>agent</td><td>只追加：決策、問題、死路、人類介入</td></tr>
 <tr><td><code>work/</code></td><td>agent</td><td>所有中間產物與成品</td></tr>
 <tr><td><code>skills_draft/</code></td><td>agent</td><td>新 skill 的提案 <code>&lt;name&gt;/SKILL.md</code>（不改快照）</td></tr>
-<tr><td><code>retro.md</code></td><td>agent</td><td>交件前必寫；開頭五欄（<code>new</code>、<code>new_skills</code>、<code>new_checks</code>、<code>summary</code>、<code>evidence</code>）會進 run 卡</td></tr>
-<tr><td><code>card.json</code></td><td>a2a</td><td>run 卡，結案時產生：<code>facts</code> 是引擎記的事實，<code>worker</code> 是 retro 的五欄，對不上的列在 <code>warnings</code>（不擋結案）。<code>agent</code>／<code>model</code> 是最後一次用的；retry 換過的列在 <code>switched_from</code>。<code>verify_ok: null</code> 代表沒有驗證。<code>worker</code> 與 <code>warnings</code> 也寫進 <code>_index.jsonl</code>，prune 後還在</td></tr>
+<tr><td><code>retro.md</code></td><td>agent</td><td>交件前必寫；開頭的小卡（<code>card</code>、<code>made_new</code>、<code>skills_draft</code>、<code>validation_draft</code>、<code>summary</code>、<code>evidence</code>）會進 run 卡</td></tr>
+<tr><td><code>card.json</code></td><td>a2a</td><td>run 卡，結案時產生：引擎的結案紀錄加上 retro 的小卡，對不上的列在 <code>warnings</code>（不擋結案）。每次嘗試用的模型在 <code>attempts</code>。同一份也放在 <code>&lt;ws&gt;/_cards/</code>，等 <code>a2a decide</code> 記下決定。欄位見 <code>base/ENGINE_CONTRACT.md</code> §11</td></tr>
 <tr><td><code>result.md</code></td><td>a2a</td><td>由 <code>reply --type result</code> 寫入</td></tr>
 <tr><td><code>transcript.txt</code>、<code>sessions/</code></td><td>a2a</td><td>close 時存下畫面與 agent 的原始對話紀錄</td></tr>
 </table>
@@ -1731,7 +1731,7 @@ a2a call &lt;role&gt; --file &lt;evals 裡的任務&gt;                       # 
 <tr><td>run 資料夾</td><td><code>&lt;ws&gt;/&lt;run&gt;/</code></td><td>一次 run 的全部：快照、任務、訊息、journal、retro、result、transcript、sessions</td></tr>
 <tr><td>原始 session</td><td><code>&lt;run&gt;/sessions/a&lt;N&gt;_&lt;agent&gt;_&lt;id&gt;.*</code></td><td>close 時依當次 <code>att["cwd"]</code>（Claude 另看 <code>CLAUDE_CONFIG_DIR</code>）從 <code>session_root</code> 複製；OpenCode 用 <code>opencode session export</code>。混合模式的 retry 各自回收</td></tr>
 <tr><td><code>herdr.log</code></td><td>run 資料夾、<code>logs/herdr-YYYYMMDD.log</code></td><td>每一次 Herdr 呼叫，除錯用</td></tr>
-<tr><td><code>_index.jsonl</code></td><td><code>&lt;ws&gt;/</code></td><td>每個 run 的 start／close 摘要；<code>a2a history</code> 讀它（worker 與 <code>top-pane/as</code> 都在）</td></tr>
+<tr><td><code>_index.jsonl</code></td><td><code>&lt;ws&gt;/</code></td><td>每個 run 的 start／close 摘要，和 <code>a2a decide</code> 記下的決定（含整張卡）；<code>a2a history</code> 讀它（worker 與 <code>top-pane/as</code> 都在）</td></tr>
 <tr><td><code>state/runs.jsonl</code></td><td>引擎</td><td>整台機器所有 run 的索引（不刪）</td></tr>
 <tr><td><code>state/active_runs.json</code></td><td>引擎</td><td>進行中 run 的快取，讓 <code>watch</code>／<code>list --active</code>／<code>inbox</code> 只看活的；<code>watch</code> 每 30 輪或 600 秒重掃校準，手動 <code>doctor --reindex</code></td></tr>
 <tr><td><code>state/pane_runs.json</code></td><td>引擎</td><td>pane → depth-0 run 的綁定</td></tr>
@@ -1741,7 +1741,7 @@ a2a call &lt;role&gt; --file &lt;evals 裡的任務&gt;                       # 
 <h2 id="s20">29. 指令總表</h2>
 <table>
 <tr><th>指令</th><th>誰用</th><th>做什麼</th></tr>
-<tr><td><code>call ROLE (--text|--file) [--agent] [--model] [--workspace] [--direction] [--from-run] [--var N=V]… [--no-launch] [--budget K=V]…</code></td><td>上層</td><td>開新 run（§20.1）；先預檢 model／MCP／assets 與預算；<code>--budget</code> 只用在開樹的那一次（§10.5）</td></tr>
+<tr><td><code>call ROLE (--text|--file) [--agent] [--model] [--workspace] [--direction] [--from-run] [--var N=V]… [--no-launch] [--budget K=V]… [--candidate 資料夾]</code></td><td>上層</td><td>開新 run（§20.1）；先預檢 model／MCP／assets 與預算；<code>--budget</code> 只用在開樹的那一次（§10.5）；<code>--candidate</code> 試跑改過的角色複本，放在 <code>enhance_&lt;角色&gt;_temp</code>，不算進正式紀錄</td></tr>
 <tr><td><code>send RUN --type task|answer|feedback (--text|--file)</code></td><td>上層</td><td>送訊息給下層；feedback 計數 +1 並標 <code>[feedback #N / 上限 M]</code></td></tr>
 <tr><td><code>reply --type result|question|progress|needs_human|failed (--text|--file) [--reason task|runtime] [--ring] [--run]</code></td><td>worker</td><td>回覆上層；result 需要 retro.md、驗 front matter、守衛檢查</td></tr>
 <tr><td><code>close RUN --verdict accepted|rejected|abandoned [--keep-pane] [--force] [--recursive] [--no-verify] [--save-eval]</code></td><td>上層</td><td>（accepted 時先跑角色的 verify）存 transcript → 關 pane → 收 session → 資產檢查 → <code>_index.jsonl</code>（close）、移出 active；<code>--recursive</code> 先關所有子孫（§10.6）</td></tr>
@@ -1755,12 +1755,15 @@ a2a call &lt;role&gt; --file &lt;evals 裡的任務&gt;                       # 
 <tr><td><code>status RUN</code>／<code>list [--active]</code>／<code>watch [--once]</code></td><td>你</td><td>查一個 run／呼叫樹／補送門鈴、偵測卡住與孤兒（Herdr 沒回應時不做判斷）</td></tr>
 <tr><td><code>new-role NAME [--from ROLE] [--at]</code>／<code>install-role SRC [--name] [--ref]</code></td><td>你</td><td>從 intern 建空白骨架（<code>--from</code> 則完整複製那個角色），或安裝別人的角色包；都會登記（§12）</td></tr>
 <tr><td><code>roles</code>／<code>history ROLE</code></td><td>你</td><td>角色包版本、commit、DIRTY、vars／一個角色的所有 run（review 的材料，§12）</td></tr>
+<tr><td><code>cards [ROLE] [--backfill [--since]] [--json]</code></td><td>你</td><td>還沒決定的 run 卡，跨所有工作區；<code>--backfill</code> 替舊 run 補卡</td></tr>
+<tr><td><code>decide ROLE RUN… --version N --decision adopted|rejected|regression|seen [--reason]</code></td><td>你</td><td>記下決定並把卡移出清單；run 不動</td></tr>
+<tr><td><code>unclosed [ROLE] [--hours N] [--json]</code></td><td>你、上層</td><td>做完、失敗或卡住但沒結案的 run；<code>watch</code> 超過 24 小時會提醒一次</td></tr>
 <tr><td><code>team init|check [--roles] [--project] [--dir] [--force] [--write-guide]</code></td><td>你</td><td>組隊、檢查、寫 <code>A2A.md</code> 與 <code>/a2a</code></td></tr>
 <tr><td><code>setup ROLE [--agent]</code></td><td>你</td><td>導入：建工作區、啟動 agent 一次</td></tr>
 <tr><td><code>doctor [--agent] [--cwd-mode] [--clean-ws [ROLE]] [--reindex]</code></td><td>你</td><td>診斷（§4.5、§32）</td></tr>
 <tr><td><code>doctor --role ROLE [--fallbacks] [--agent] [--model]</code></td><td>你、任何角色</td><td>用角色的 agent/model 送一句話：模型名稱、登入、額度（§16.8）</td></tr>
 <tr><td><code>usage [RUN] [--role] [--since] [--file] [--kind] [--json]</code></td><td>你、任何角色</td><td>token 用量：一個 run、依角色×agent×model 彙總、或任何 transcript（§10.4）</td></tr>
-<tr><td><code>prune [--days N] [--role R] [--yes]</code></td><td>你</td><td>刪掉 N 天（預設 30）前已結案的 run 與舊的 herdr log；整棵樹還有進行中的 run 就保留。不加 <code>--yes</code> 只列出會刪什麼</td></tr>
+<tr><td><code>prune [--days N] [--role R] [--yes]</code></td><td>你</td><td>刪掉 N 天（預設 30）前已結案的 run 與舊的 herdr log；整棵樹還有進行中的 run，或 run 卡還沒決定，就保留。不加 <code>--yes</code> 只列出會刪什麼</td></tr>
 </table>
 <p class="small">2026-12-13 移除：<code>as</code>（§8）、<code>promote</code>、<code>review-pack</code>（§12）。</p>
 

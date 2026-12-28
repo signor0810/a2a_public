@@ -4,6 +4,16 @@ import json
 import pytest
 
 GOOD = """---
+card: 1
+made_new: true
+skills_draft: [foo]
+validation_draft: []
+summary: "added foo"
+evidence: "work/compare.md: 3 of 3 cases right"
+---
+## what
+"""
+OLD = """---
 new: true
 new_skills: [foo]
 new_checks: []
@@ -11,7 +21,7 @@ summary: "added foo"
 evidence: [work/compare.md]
 ---
 ## what
-"""
+"""                         # the header workers wrote before 5.6.0
 
 
 def close(a2a, run, *args):
@@ -43,44 +53,51 @@ def test_complete_header(a2a):
     a2a.set_meta(run, role_version=8, role_sha="abc", attempts=[])
     card, _ = close(a2a, run)
     m = a2a.meta(run)
-    assert card == {
-        "card_version": 1,
-        "run_id": m["run_id"],
-        "facts": {
-            "state": "closed", "verdict": "accepted", "role_version": 8, "role_sha": "abc",
-            "agent": None, "model": None, "switched_from": [],
-            "feedback_rounds": 0, "human_interventions": 0, "verify_ok": None,
-            "created": m["created"], "closed": m["closed"],
-        },
-        "worker": {"new": True, "new_skills": ["foo"], "new_checks": [], "summary": "added foo",
-                   "evidence": ["work/compare.md"]},
-        "warnings": [],
-        "absorbed_into": None,
+    record = {
+        "run": run.name, "closed": m["closed"], "verdict": "accepted", "duration_s": m["duration_s"],
+        "feedback_rounds": 0, "human_interventions": 0, "autonomous_decisions": 0, "violations": 0,
+        "role_version": 8, "role_sha": "abc", "usage": None, "drafts": ["foo"], "warnings": [], "attempts": [],
+        "verify": {"ok": None, "verify_sha": None, "ts": None},
     }
-    row = a2a.ws_index()[-1]                    # still there after `a2a prune` deletes the run folder
-    assert (row["event"], row["worker"], row["warnings"]) == ("close", card["worker"], [])
+    worker = {"card": 1, "made_new": True, "skills_draft": ["foo"], "validation_draft": [], "summary": "added foo",
+              "evidence": "work/compare.md: 3 of 3 cases right"}
+    assert card == {
+        "card_version": 2, "role": "intern", "path": run.as_posix(), **record,
+        "files": ["task.md", "result.md", "retro.md", "journal.md", "skills_draft/foo/SKILL.md"], "card": worker,
+    }
+    assert json.loads((a2a.ws / "_cards" / f"{run.name}.json").read_text(encoding="utf-8")) == card
+    # still there after `a2a prune` deletes the run folder
+    assert a2a.ws_index()[-1] == {"event": "close", **record, "card": worker}
+
+
+def test_header_from_before_5_6_0(a2a):
+    card, _ = close(a2a, delivered(a2a, OLD))
+    assert card["warnings"] == []
+    assert card["card"] == {"card": 1, "made_new": True, "skills_draft": ["foo"], "validation_draft": [],
+                            "summary": "added foo", "evidence": "work/compare.md"}
 
 
 @pytest.mark.parametrize("retro", ["# retro\n", "# title first\n" + GOOD, "---\nother: 1\n---\n"])
 def test_retro_without_the_header_still_closes(a2a, retro):
     card, _ = close(a2a, delivered(a2a, retro, skill=None))
-    assert card["worker"] is None
-    assert len(card["warnings"]) == 1 and "五欄" in card["warnings"][0]
+    assert card["card"] is None
+    assert len(card["warnings"]) == 1 and "小卡" in card["warnings"][0]
 
 
 def test_unlisted_draft_is_reported_even_without_a_header(a2a):
     card, _ = close(a2a, delivered(a2a, "# retro\n"))
-    assert card["worker"] is None and len(card["warnings"]) == 2
+    assert card["card"] is None and len(card["warnings"]) == 2
 
 
 @pytest.mark.parametrize("kw, words", [
     ({"skill": None}, "SKILL.md 不存在"),
-    ({"retro": GOOD.replace("[foo]", "[]")}, "但五欄沒寫"),
-    ({"evidence": False}, "work/compare.md"),
+    ({"retro": GOOD.replace("[foo]", "[]")}, "但小卡沒寫"),
+    ({"retro": OLD, "evidence": False}, "work/compare.md"),
     ({"retro": GOOD.replace("[foo]", "[foo")}, "格式壞掉"),
-    ({"retro": GOOD.replace("work/compare.md", "../../outside.md")}, "outside.md"),
-    ({"retro": GOOD.replace("new: true", "new: maybe")}, "true 或 false"),
+    ({"retro": OLD.replace("work/compare.md", "../../outside.md")}, "outside.md"),
+    ({"retro": GOOD.replace("made_new: true", "made_new: maybe")}, "true 或 false"),
     ({"retro": GOOD.replace('summary: "added foo"\n', "")}, "缺欄位"),
+    ({"retro": GOOD.replace("card: 1", "card: 7")}, "card 要寫 1"),
 ])
 def test_mismatch_is_a_warning(a2a, kw, words):
     card, _ = close(a2a, delivered(a2a, **kw))
@@ -88,17 +105,18 @@ def test_mismatch_is_a_warning(a2a, kw, words):
     assert a2a.ws_index()[-1]["warnings"] == card["warnings"]
 
 
-def test_takeover_by_another_model(a2a):
-    """The card names the last model and says which ones worked on the run before it."""
-    code = ("import json, sys; from a2a_lib.card import build_card; "
-            "print(json.dumps(build_card(sys.argv[1], json.loads(sys.argv[2]))['facts']))")
+def test_every_attempt_is_on_the_card(a2a):
+    """Which model did the work must be readable, also when none was asked for by name."""
+    code = ("import json, sys; from a2a_lib.card import closing_record; "
+            "print(json.dumps(closing_record(sys.argv[1], json.loads(sys.argv[2]))['attempts']))")
     run = delivered(a2a)
-    first = {"agent": "claude", "model": "sonnet", "outcome": "replaced (stalled)"}
-    last = {"agent": "agy", "model": "neon", "outcome": "completed"}
-    facts = json.loads(a2a.python(code, run, json.dumps({"run_id": "r", "attempts": [first, last]})))
-    assert (facts["agent"], facts["model"], facts["switched_from"]) == ("agy", "neon", [first])
-    again = json.loads(a2a.python(code, run, json.dumps({"run_id": "r", "attempts": [last, last]})))
-    assert again["switched_from"] == []         # restarted, not switched
+    meta = {"role": "intern", "attempts": [
+        {"n": 1, "agent": "claude", "model": "sonnet", "outcome": "replaced (stalled)", "session_id": "s1"},
+        {"n": 2, "agent": "agy", "model": None, "outcome": "completed", "session_id": "s2"}],
+        "usage": {"total": {}, "attempts": [{"n": 1}, {"n": 2, "models": ["neon"]}]}}
+    first, last = json.loads(a2a.python(code, run, json.dumps(meta)))
+    assert (first["model"], first["models_used"], first["outcome"]) == ("sonnet", [], "replaced (stalled)")
+    assert (last["agent"], last["model"], last["models_used"]) == ("agy", None, ["neon"])
 
 
 def test_verify_result(a2a):
@@ -107,20 +125,27 @@ def test_verify_result(a2a):
     (pkg / "tools" / "ok.py").write_text("", encoding="utf-8")
     with (pkg / "role.yaml").open("a", encoding="utf-8") as f:
         f.write("\nverify: [tools/ok.py]\n")
-    assert close(a2a, delivered(a2a))[0]["facts"]["verify_ok"] is True
+    v = close(a2a, delivered(a2a))[0]["verify"]
+    assert v["ok"] is True and len(v["verify_sha"]) == 12 and v["ts"]
     skipped = delivered(a2a)
     a2a.set_meta(skipped, verify={"ok": True})
-    assert close(a2a, skipped, "--no-verify")[0]["facts"]["verify_ok"] is None
+    assert close(a2a, skipped, "--no-verify")[0]["verify"]["ok"] is None
 
 
-def test_absorbed_into_survives_a_second_close_only(a2a):
+@pytest.mark.parametrize("lines, n", [
+    ([], 0),
+    (["- [自主決定] kept the old name", "- 2026-12-28T10:00:00+08:00 [自主決定] skipped the second table"], 2),
+    (["the rule says to write `[自主決定]` here"], 0),
+])
+def test_autonomous_decisions_are_counted(a2a, lines, n):
     run = delivered(a2a)
-    (run / "card.json").write_text('{"absorbed_into": 9}', encoding="utf-8")     # not the engine's
-    card, _ = close(a2a, run)
-    assert card["absorbed_into"] is None
-    card["absorbed_into"] = 8
-    (run / "card.json").write_text(json.dumps(card), encoding="utf-8")
-    assert close(a2a, run)[0]["absorbed_into"] == 8
+    with (run / "journal.md").open("a", encoding="utf-8") as f:
+        f.write("\n".join(["", *lines, ""]))
+    if n:
+        a2a.run("note", "[自主決定] picked CSV", "--run", run)
+        n += 1
+    assert close(a2a, run)[0]["autonomous_decisions"] == n
+    assert a2a.ws_index()[-1]["autonomous_decisions"] == n
 
 
 def test_card_that_cannot_be_written(a2a):
@@ -129,4 +154,5 @@ def test_card_that_cannot_be_written(a2a):
     card, _ = close(a2a, run)
     assert card is None
     assert "run 卡寫入失敗" in (run / "journal.md").read_text(encoding="utf-8")
-    assert a2a.ws_index()[-1]["worker"]["new"] is True
+    assert a2a.ws_index()[-1]["card"]["made_new"] is True
+    assert (a2a.ws / "_cards" / f"{run.name}.json").is_file()

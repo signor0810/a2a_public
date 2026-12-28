@@ -6,7 +6,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from a2a_lib.frozen import FROZEN
+from a2a_lib.frozen import FROZEN, candidate_dirs
 from a2a_lib.store import ASSETS_DIR, CFG, die, fill, merge_json, registry, role_pkg, roles_root, session_vars
 
 
@@ -32,6 +32,7 @@ def _role_pkg_dirs():
             pkgs.add(role_pkg(name).resolve())
         except SystemExit:
             continue
+    pkgs |= {p.resolve() for p in candidate_dirs()}     # a copy that is being tried out
     return sorted(p for p in pkgs if p.is_dir())
 
 

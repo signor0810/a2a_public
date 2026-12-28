@@ -143,6 +143,7 @@ def test_runs_share_one_copy_until_the_last_is_pruned(fx):
 
         def close_and_prune(run):
             fx.run_cli(a2a, ["close", str(run), "--verdict", "abandoned"])
+            fx.run_cli(a2a, ["decide", "runner", str(run), "--version", "2", "--decision", "seen"])
             fx.run_cli(a2a, ["prune", "--days", "-1", "--yes"])
         close_and_prune(a)
         assert not a.exists() and b.exists()

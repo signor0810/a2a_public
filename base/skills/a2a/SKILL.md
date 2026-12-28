@@ -27,12 +27,14 @@ worker 端（收任務、reply、retro）的規範在 BASE_AGENT.md；這個 ski
 3. 可選：`--agent agy --model "Gemini 4 Hydrogen (Medium)"` 換 agent／model；`--var NAME=VALUE` 覆寫對方的參數。
 4. 派完就結束這一回合，等 `[A2A] ...` 門鈴，不要一直 poll。
 5. 被拒（exit 2）時看訊息：`preflight:` 是 model 名稱或資產錯了（先 `a2a doctor --role`）；`budget:` 是整棵樹的派工上限到了，不要繞過，回報上層或請人 `a2a budget <run> --set ...` 放寬。
+6. 要重跑時選對方法：只換模型 → 新的 `call --agent --model`；做到一半掛了或額度用完 → `a2a retry <run_id>`；角色內容改了要試跑 → `call --candidate <角色複本>`（只有最上層能用）。
 
 ## 收件與驗收
 - `a2a inbox`：列出還沒讀的回覆（門鈴漏了也看得到）。
 - `a2a status <run_id>`：看狀態。
 - 讀對方的 `result.md`。要改：`a2a send <run_id> --type feedback --file fb.md`；回答問題：`--type answer`。
 - 結案：`a2a close <run_id> --verdict accepted|rejected`（關 pane、收 session、記 token 用量）。所有子 run 結案後才能交自己的件。
+- 忘了結案的：`a2a unclosed` 列出做完、失敗或卡住但沒結案的 run；`a2a watch` 在跑時，超過 24 小時會提醒你一次。
 - 對方角色有 `verify:` 檢查時，`close --verdict accepted` 會先執行；沒過就不能 accepted（看 `<run>/verify.json`）。也可先自己跑 `a2a verify <run_id>`。
 - 一整串都不要了：`a2a close <run_id> --verdict abandoned --recursive`（由下往上關掉所有子孫）。
 - 有子 run 失敗或放棄但你仍交件：在 result.md front matter 寫 `degraded:` 說明缺了什麼。
