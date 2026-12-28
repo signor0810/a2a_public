@@ -191,7 +191,7 @@ details.ver[open] summary{margin-bottom:6px}
 <tr><td>run</td><td>一次派工。有自己的資料夾，裡面有角色快照、任務、訊息、產出、session</td><td><code>&lt;ws&gt;/&lt;時間&gt;_&lt;agent-model&gt;_&lt;tag&gt;/</code></td></tr>
 <tr><td>角色工作區 <code>&lt;ws&gt;</code></td><td>收納某個角色所有 run 的母資料夾，根目錄只放 <code>_index.jsonl</code> 與各 run</td><td><code>D:/scratch/&lt;role&gt;_temp</code></td></tr>
 <tr><td>depth</td><td>呼叫深度。最上層 <code>a2a call</code> 出去的 = 1；worker 再叫的 = 父 + 1。上限 <code>max_depth</code>（預設 3）</td><td>記在 <code>meta.json</code></td></tr>
-<tr><td>門鈴</td><td>a2a 在對方 pane 打一行 <code>[A2A] &lt;type&gt; from &lt;誰&gt;：請讀 &lt;路徑&gt;</code> 提醒它讀檔</td><td>只經 <code>herdr.ring</code> 送出</td></tr>
+<tr><td>門鈴</td><td>a2a 在對方 pane 打一行 <code>[A2A] &lt;type&gt; from &lt;誰&gt;：請讀 &lt;路徑&gt;</code> 提醒它讀檔；交件時後面附結案指令</td><td>只經 <code>herdr.ring</code> 送出</td></tr>
 <tr><td>角色資產</td><td>大型資料庫或工具。不進 git、不進快照，BOOT 給原處路徑</td><td><code>&lt;roles_root&gt;/&lt;role&gt;/assets/</code></td></tr>
 </table>
 

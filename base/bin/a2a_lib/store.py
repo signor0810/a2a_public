@@ -113,10 +113,18 @@ def die(msg, code=2):
 LOCAL_CONFIG = _local_config_path()
 _local_cfg = _read_local_config(LOCAL_CONFIG)
 LOCAL_KEYS = _leaf_keys(_local_cfg)      # what this machine sets itself (shown by `a2a doctor`)
-CFG = merge_config(
-    merge_config(_platform_defaults(), yaml.safe_load((ROOT / "a2a.config.yaml").read_text(encoding="utf-8"))),
-    _local_cfg,
-)
+_shared_cfg = yaml.safe_load((ROOT / "a2a.config.yaml").read_text(encoding="utf-8")) or {}
+CFG = merge_config(merge_config(_platform_defaults(), _shared_cfg), _local_cfg)
+
+
+def config_source(*keys):
+    """Which file a setting comes from. An empty value does not count, just as merge_config() skips empty sections."""
+    for name, d in (("local config", _local_cfg), ("a2a.config.yaml", _shared_cfg)):
+        for k in keys:
+            d = d.get(k) if isinstance(d, dict) else None
+        if d is not None:
+            return name
+    return "built-in"
 REGISTRY = ROOT / "registry.yaml"
 ENGINE_SKILLS = ROOT / "skills"          # engine-provided skills (C: the a2a caller manual)
 STATE = ROOT / "state"

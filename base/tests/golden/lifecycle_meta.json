@@ -18,6 +18,7 @@
     {
       "agent": "claude",
       "agent_name": "stock_data_colle-000003",
+      "chosen_by": "call",
       "command": "claude --session-id 00000000-0000-0000-0000-000000000001 --setting-sources project,local --strict-mcp-config --settings <TMP>/scratch/stock_data_collector_temp/.a2a/claude_settings.json --model sonnet --dangerously-skip-permissions --mcp-config <TMP>/scratch/stock_data_collector_temp/.a2a/claude_mcp.json",
       "cwd": "<TMP>/scratch/stock_data_collector_temp",
       "ended": "2026-12-06T12:00:00+08:00",
@@ -50,7 +51,7 @@
   },
   "depth": 1,
   "duration_s": 0,
-  "engine": "5.7.0",
+  "engine": "5.8.0",
   "feedback_rounds": 0,
   "human_interventions": 0,
   "mcp_servers": [
@@ -76,6 +77,34 @@
   "role_snapshot": "<TMP>/scratch/stock_data_collector_temp/20261206-120000_claude-sonnet_0001/role",
   "role_version": 6,
   "run_id": "stock_data_collector/20261206-120000_claude-sonnet_0001",
+  "settings": {
+    "agent": {
+      "source": "--agent",
+      "value": "claude"
+    },
+    "budget": {
+      "max_children": {
+        "source": "built-in",
+        "value": 6
+      },
+      "max_tree_runs": {
+        "source": "built-in",
+        "value": 15
+      },
+      "max_tree_wall_s": {
+        "source": "built-in",
+        "value": 3600
+      }
+    },
+    "model": {
+      "source": "role.yaml",
+      "value": "sonnet"
+    },
+    "workspace": {
+      "source": "role.yaml",
+      "value": "<TMP>/scratch/stock_data_collector_temp"
+    }
+  },
   "status": "closed",
   "status_since": "2026-12-06T12:00:00+08:00",
   "team": "<TMP>/projTest/a2a_team.yaml",

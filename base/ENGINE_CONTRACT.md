@@ -39,7 +39,8 @@
 | `status_since` | 進入目前狀態的時間；5.6.0 以前的 run 沒有 |
 | `candidate` | 候選版試跑：複本的資料夾（§5）；一般的 run 沒有 |
 | `agent`、`pane` | 目前的 agent 名稱與 pane |
-| `attempts[]` | `n, agent, model, cwd, command, started, ended, pane, agent_name, outcome, session_id, session_file, env` |
+| `settings` | agent、model、workspace、預算（只在樹根）開 run 時的值和來源（§4）；5.8.0 以前的 run 沒有 |
+| `attempts[]` | `n, agent, model, chosen_by, cwd, command, started, ended, pane, agent_name, outcome, session_id, session_file, env` |
 | `msg_seq`、`cursor{caller,callee}`、`pending` | 訊息序號、已讀位置、送不到的門鈴 |
 | `feedback_rounds`、`human_interventions`、`duration_s`、`closed` | 計數與結案 |
 | `vars`、`assets{path,write,desc,fingerprint}`、`mcp_servers` | 這次解析出的參數與資源 |
@@ -85,6 +86,8 @@
 | vars（清單） | `--var` > `role_vars.<角色>` > 設定檔 `vars` |
 | 預算 | `--budget` > team `budget:` > 設定檔 `budget:` > 內建（6／15／1h）；0＝不限；時間上限只警告 |
 | 呼叫深度 | 設定檔 `max_depth`（預設 3）；`--budget`、team `budget:` 可以用 `max_depth` 收緊整棵樹，1 到設定檔的值，超出就拒絕開樹 |
+
+每項的值從哪裡來，記在 `meta.json` 的 `settings`：`{value, source}`。`source` 是參數名（`--agent`、`--candidate`…）、`a2a_team.yaml`、`role.yaml`（候選版是 `candidate role.yaml`）、`local config`、`a2a.config.yaml`、`built-in`；沒人指定 model 時是 `agent's own default`。`settings` 只記開 run 那次，之後 `retry` 換了什麼看 `attempts[].chosen_by`（`call`、`retry --fallback`、`retry --agent`）；`vars` 的來源記在 `vars` 自己。
 
 `mcp.json` 的 `{名稱}` 只用設定檔頂層 `vars` 填。
 
@@ -185,6 +188,7 @@ opencode（v2、1.x）也會在 Herdr 報 `idle` 之後才畫好輸入框，電�
 ### 送出後沒有開始工作
 
 - 輸入框顯示 `[Pasted …]`（opencode、Claude 貼上文字時的樣子）等於那句話還在，只按 Enter，不再貼一次。
+- 交件（`result`）的門鈴後面附結案指令，仍是一行：呼叫者是 worker 時用完整路徑，是最上層時用設定檔的 `master_tool`。其他種類不附。
 - 門鈴：每 8 秒看一次，先補按兩次 Enter；那句話還在輸入框就再補兩次。仍沒開始就記為 `pending`，之後補送同一句時，還在輸入框就只按 Enter。
 - 畫面底部是編號選項而且已選了一項（例如 agy 的核准畫面，Herdr 會報 `idle`）：不送門鈴，也不按 Enter，留到 `pending`。
 

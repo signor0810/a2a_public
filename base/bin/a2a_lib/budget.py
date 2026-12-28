@@ -15,9 +15,9 @@ from pathlib import Path
 
 import yaml
 
-from a2a_lib.store import CFG, ROOT, die, load_meta, now, role_pkg
+from a2a_lib.store import CFG, ROOT, config_source, die, load_meta, now, role_pkg
 
-ENGINE_VERSION = "5.7.0"
+ENGINE_VERSION = "5.8.0"
 PROTOCOL_VERSION = 3
 
 # ---------------------------------------------------------------- budget
@@ -71,12 +71,16 @@ def parse_budget_args(items):
     return out
 
 
-def resolve_budget(team=None, cli_items=None):
+def resolve_budget(team=None, cli_items=None, sources=None):
     """built-in < a2a.config.yaml budget: < a2a_team.yaml budget: < --budget k=v (root call / as only)."""
     b = dict(BUDGET_DEFAULTS)
     _apply(b, CFG.get("budget"), "a2a.config.yaml")
     _apply(b, (team or {}).get("budget"), "a2a_team.yaml")
-    _apply(b, parse_budget_args(cli_items), "--budget")
+    cli = parse_budget_args(cli_items)
+    _apply(b, cli, "--budget")
+    if sources is not None:         # filled in for the caller: {key: where its value comes from}
+        in_team = (team or {}).get("budget") or {}
+        sources.update({k: "--budget" if k in cli else "a2a_team.yaml" if k in in_team else config_source("budget", k) for k in b})
     return b
 
 

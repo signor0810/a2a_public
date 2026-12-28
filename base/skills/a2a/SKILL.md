@@ -25,7 +25,7 @@ worker 端（收任務、reply、retro）的規範在 BASE_AGENT.md；這個 ski
 2. 最上層：在專案資料夾執行 `a2a call <role> --file <任務檔>`。
    worker：`a2a call <role> --file <任務檔> --from-run <你的 run 資料夾>`。
 3. 可選：`--agent agy --model "Gemini 4 Hydrogen (Medium)"` 換 agent／model；`--var NAME=VALUE` 覆寫對方的參數。
-4. 派完就結束這一回合，等 `[A2A] ...` 門鈴，不要一直 poll。
+4. 派完就結束這一回合，等 `[A2A] ...` 門鈴，不要一直 poll。交件的門鈴會附結案指令，驗收過再執行。
 5. 被拒（exit 2）時看訊息：`preflight:` 是 model 名稱或資產錯了（先 `a2a doctor --role`）；`budget:` 是整棵樹的派工上限到了，不要繞過，回報上層或請人 `a2a budget <run> --set ...` 放寬。
 6. 要重跑時選對方法：只換模型 → 新的 `call --agent --model`；做到一半掛了或額度用完 → `a2a retry <run_id>`；角色內容改了要試跑 → `call --candidate <角色複本>`（只有最上層能用）。
 

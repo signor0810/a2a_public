@@ -91,6 +91,8 @@
 | 驗證草稿、進度、待辦 | 開 run 時建好，結案時掃描，只警告（`BASE_AGENT.md` §6、ENGINE_CONTRACT §11） | 5.7.0 | E-24 |
 | 專案檔案可以重裝、移除 | `team remove`（ENGINE_CONTRACT §12） | 5.7.0 | E-25 |
 | 實測過的組合 | ENGINE_CONTRACT §13；測了新的組合就更新 | 5.7.0 | E-26 |
+| 記下每項設定的來源 | `meta.json` 的 `settings`、`attempts[].chosen_by`（ENGINE_CONTRACT §4） | 5.8.0 | E-27 |
+| 交件通知附上結案指令 | ENGINE_CONTRACT §9 | 5.8.0 | E-29 |
 
 ## 怎麼測試
 

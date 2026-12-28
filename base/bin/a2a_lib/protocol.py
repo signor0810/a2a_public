@@ -26,7 +26,7 @@ from a2a_lib.store import (
     active_runs_remove, add_message_locked, all_runs, append_ws_index, asset_fingerprint,
     atomic_write_text, body_from, clear_pane_run, die, find_team, index_add, init_meta, journal,
     last_activity, list_notify_projects, load_meta, load_team, locked, my_run, now, parse_front_matter,
-    candidate_ws, parse_var_args, read_events, read_index, read_master_pane, record_master_pane,
+    candidate_ws, config_source, master_tool, parse_var_args, read_events, read_index, read_master_pane, record_master_pane,
     register_notify_project, reindex_active_runs, resolve_role_vars, resolve_run, role_cfg, run_assets, engine_skills,
     role_mcp, role_model, role_pkg, role_ws, run_label, scan_ancestors, set_log_run, update_meta,
     write_events,
@@ -282,7 +282,7 @@ def capture_session_id(att):
     return att.get("session_id")
 
 
-def launch(run, meta, agent_key, model, direction):
+def launch(run, meta, agent_key, model, direction, chosen_by="call"):
     rc = frozen.run_role_cfg(run, meta)
     rt = rc.get("runtime") or {}
     if agent_key not in rt.get("allowed_agents", [agent_key]):
@@ -370,6 +370,7 @@ def launch(run, meta, agent_key, model, direction):
         "n": len(meta["attempts"]) + 1,
         "agent": agent_key,
         "model": model,
+        "chosen_by": chosen_by,
         "cwd": cwd.as_posix(),
         "command": cmd,
         "started": now(),
@@ -509,12 +510,16 @@ def cmd_call(a):
             f"({Path(team_path).as_posix()}: roles={team['roles']}). Add it there, or run from another folder."
         )
     ov = (team or {}).get("overrides", {}).get(a.role) or {}
+    src = {k: f"--{k}" for k in ("agent", "model", "workspace") if getattr(a, k)}       # where each setting comes from
     a.agent = a.agent or ov.get("agent")
     if not a.model and a.agent == ov.get("agent", a.agent):
         a.model = ov.get("model")
     candidate = _candidate(a, parent)
     a.workspace = a.workspace or (candidate_ws(a.role).as_posix() if candidate else ov.get("workspace"))
     rc = frozen.pkg_cfg(candidate) if candidate else role_cfg(a.role)
+    for k in ("agent", "model", "workspace"):
+        if k not in src and getattr(a, k):
+            src[k] = "--candidate" if candidate and k == "workspace" else "a2a_team.yaml"
 
     cb = rc.get("callable_by")
     if cb and "master" in cb:
@@ -552,7 +557,8 @@ def cmd_call(a):
         bg.check_call_budget(parent)
         root_budget = None
     else:
-        root_budget = bg.resolve_budget(team, getattr(a, "budget", None))
+        budget_src = {}
+        root_budget = bg.resolve_budget(team, getattr(a, "budget", None), budget_src)
     if not a.no_launch:
         bg.preflight_model(want, role_model(rt, want, a.model))
         bg.preflight_role(a.role, rc, want, candidate)
@@ -617,8 +623,18 @@ def cmd_call(a):
         "engine": bg.ENGINE_VERSION,
         "protocol": bg.PROTOCOL_VERSION,
     }
+    in_role = "candidate role.yaml" if candidate else "role.yaml"
+    default_model = CFG["agents"].get(want, {}).get("default_model")
+    meta["settings"] = {
+        "agent": {"value": want, "source": src.get("agent") or (in_role if (rt.get("default") or {}).get("agent") else "built-in")},
+        "model": {"value": want_model or default_model, "source": src.get("model") or (
+            in_role if want_model else config_source("agents", want, "default_model") if default_model else "agent's own default")},
+        "workspace": {"value": ws.as_posix(), "source": src.get("workspace") or (
+            in_role if rc.get("workspace") else config_source("workspace_fallback"))},
+    }
     if root_budget is not None:
         meta["budget"] = root_budget
+        meta["settings"]["budget"] = {k: {"value": v, "source": budget_src[k]} for k, v in root_budget.items()}
     trial = {"candidate": candidate.as_posix()} if candidate else {}
     meta.update(trial)
     (run / "task.md").write_text(task, encoding="utf-8")
@@ -934,7 +950,8 @@ def cmd_retry(a):
 
     meta = update_meta(run, _finish_old)
     journal(run, f"[a2a] retry：attempt {n} → {holder['agent_key']}/{holder['model']}")
-    ok, res = launch(run, meta, holder["agent_key"], holder["model"], a.direction or CFG.get("default_direction", "right"))
+    ok, res = launch(run, meta, holder["agent_key"], holder["model"], a.direction or CFG.get("default_direction", "right"),
+                     "retry --fallback" if a.fallback else "retry --agent")
     print(json.dumps({
         "run_id": meta["run_id"],
         "attempt": n + 1,
@@ -1108,6 +1125,9 @@ def cmd_reply(a):
         ok, res = False, "progress is not rung"
     else:
         ring_text = f"[A2A] {a.type} from {info['role']}（{info['run_id']}）：請讀 {info['path'].as_posix()}"
+        if a.type == "result":      # the caller may be a worker (TOOL works anywhere) or the top-level pane
+            tool = TOOL if info["parent_run"] else master_tool()
+            ring_text += f" （驗收後結案：{tool} close {info['run_id']} --verdict accepted，不採用改 rejected）"
         ok, res = _deliver_after_lock(run, "caller", info["rec"]["seq"], ring_text)
     if info["parent_run"] and a.type != "progress":
         def _wake_parent(pm):
