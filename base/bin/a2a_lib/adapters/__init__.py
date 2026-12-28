@@ -76,6 +76,7 @@ def _deny_subs(p):
 
 class AgentAdapter:
     key = ""
+    reads_above = True      # not isolated, it loads settings from the folders above the run
     DEFAULTS = {}
 
     def cfg(self):
@@ -105,6 +106,12 @@ class AgentAdapter:
         """Prepare isolation. Returns (environment for the worker, problem text or None).
         A problem never stops a run: it is reported and the run goes on without isolation."""
         return {}, f"{self.key} 還沒有驗證過的隔離方法，worker 會讀到你個人的設定"
+
+    def isolation(self, cwd=None):
+        """isolate(), unless this computer turned it off (agents.<agent>.isolate: false)."""
+        if self.cfg().get("isolate") is False:
+            return {}, f"本機設定關閉了 {self.key} 的隔離，worker 會讀到你個人的設定"
+        return self.isolate(cwd)
 
     def agent_home(self):
         return Path(str(CFG["agent_home"])).expanduser() / self.key
@@ -260,7 +267,7 @@ class AgentAdapter:
         self._add_deny(cwd, spec["file"], spec["key"], items)
 
     def prepare_workspace(self, cwd, role_snap, mcp, ro_assets, vars_cfg, perm, model=None, engine_skills=None, env=None):
-        """env: what isolate() returned for this run."""
+        """env: what isolation() returned for this run."""
         skills = self.sync_native_skills(role_snap, cwd, engine_skills)
         sub = self._substitutions(cwd, model, perm)
         self._write_session_files(cwd, sub)

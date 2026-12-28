@@ -16,6 +16,7 @@ TRUST_DETECT = re.compile("|".join(map(re.escape, CFG["trust_dialog"]["detect"])
 TRUST_ACCEPT = re.compile("|".join(map(re.escape, CFG["trust_dialog"]["accept"])), re.I)
 OPTION = re.compile(r"^\s*(❯|>)?\s*(\d+\.\s*)?(Yes|No)\b", re.I)
 RING_MIN_INTERVAL_S = 1.5
+TYPE_STATES = ("idle", "done", "working")       # not blocked (a dialog) and not unknown
 # Set in every worker pane: on Windows, Python there otherwise prints in the console code page and fails on Chinese.
 PANE_ENV = (("PYTHONIOENCODING", "utf-8"),)
 
@@ -135,8 +136,53 @@ def wait_ready(pane, timeout_s, run=None):
     return f"timeout:{last}"
 
 
-def prompt_confirmed(target, text, wait_s=8):
+def _squash(s):
+    """Without spaces and box lines, so a sentence wrapped inside an input box still matches."""
+    return re.sub(r"[\s│┃|]+", "", s)
+
+
+def _on_screen(pane, text):
+    return _squash(text)[:24] in _squash(screen(pane))
+
+
+def _can_type(target, pane):
+    """A known state and no question on the screen: Herdr can call Claude's trust question idle."""
+    if agent_state(target) not in TYPE_STATES:
+        return False
+    text = screen(pane)
+    chosen = (OPTION.match(l) for l in text.splitlines())
+    return not TRUST_DETECT.search(text) and not any(m and m.group(1) for m in chosen)
+
+
+def send_prompt(target, text):
+    """Give the agent one sentence. Herdr can refuse with agent_not_ready although the agent sits at its prompt;
+    only then, and only in a known state, type it into the pane instead. Typed again only when the first try
+    did not show up on the screen, and Enter is never pressed at a dialog. Returns (ok, result)."""
     ok, res = herdr("agent", "prompt", target, text)
+    code = (res.get("error") or {}).get("code") if isinstance(res, dict) else None
+    if ok or code != "agent_not_ready":
+        return ok, res
+    time.sleep(2)
+    pane = (agent_info(target) or {}).get("pane_id")
+    if not pane or not _can_type(target, pane):
+        return False, res
+    tries = 0
+    while not _on_screen(pane, text):
+        if tries == 2:
+            return False, "typed into the pane, but the text did not show up; Enter was not pressed"
+        ok, typed = herdr("pane", "send-text", pane, text)
+        if not ok:
+            return False, typed
+        tries += 1
+        time.sleep(1)
+    if not _can_type(target, pane):
+        return False, res
+    ok, typed = herdr("pane", "send-keys", pane, "enter")
+    return ok, "typed into the pane (Herdr answered agent_not_ready)" if ok else typed
+
+
+def prompt_confirmed(target, text, wait_s=8):
+    ok, res = send_prompt(target, text)
     if not ok:
         return ok, res
     for _ in range(2):
@@ -156,7 +202,7 @@ def prompt_with_proof(target, pane, text, received, wait_s=20):
     Herdr flashes working). No proof after wait_s: press Enter if the text still sits in the input box,
     otherwise send it once more. Never sends a second time once the agent has shown it took the first.
     Returns (ok, message, session_id)."""
-    ok, res = herdr("agent", "prompt", target, text)
+    ok, res = send_prompt(target, text)
     if not ok:
         return False, res, None
     retried = None
@@ -173,7 +219,7 @@ def prompt_with_proof(target, pane, text, received, wait_s=20):
             herdr("agent", "send-keys", target, "enter")
         else:
             retried = "sending it again"
-            ok, res = herdr("agent", "prompt", target, text)
+            ok, res = send_prompt(target, text)
             if not ok:
                 return False, f"resend failed: {res}", None
     return False, f"the agent did not take the first prompt (no sign of it in its own log after {retried})", None
@@ -253,7 +299,7 @@ def _ring(target, text):
                     time.sleep(wait)
             except (OSError, ValueError):
                 pass
-        ok, res = herdr("agent", "prompt", target, text)
+        ok, res = send_prompt(target, text)
         sent_stamp = repr(time.time())
         atomic_write_text(last_file, sent_stamp)
 

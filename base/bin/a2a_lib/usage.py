@@ -80,13 +80,33 @@ def parse_agy(path):
     return s
 
 
+def json_in(text, fits):
+    """The first JSON value in text that starts a line and passes fits(value), or None.
+    A CLI may print a notice before its JSON."""
+    dec, pos = json.JSONDecoder(), 0
+    for line in text.splitlines(keepends=True):
+        if line.lstrip()[:1] in ("{", "["):
+            try:
+                val = dec.raw_decode(text, pos + len(line) - len(line.lstrip()))[0]
+            except ValueError:
+                val = None
+            if val is not None and fits(val):
+                return val
+        pos += len(line)
+    return None
+
+
+def is_export(v):
+    return isinstance(v, dict) and isinstance(v.get("messages"), list)
+
+
 def parse_opencode(path):
+    """None when the file is not an export."""
     s = empty()
-    try:
-        data = json.loads(Path(path).read_text(encoding="utf-8", errors="replace"))
-    except ValueError:
-        return s
-    for m in data.get("messages") or []:
+    data = json_in(Path(path).read_text(encoding="utf-8", errors="replace"), is_export)
+    if data is None:
+        return None
+    for m in data["messages"]:
         info = m.get("info") or m
         t = info.get("tokens")
         if (info.get("role") or info.get("type")) != "assistant" or not t:
@@ -117,6 +137,8 @@ def parse_file(path, kind=None):
     if kind not in PARSERS:
         return None, kind
     s = PARSERS[kind](path)
+    if s is None:
+        return None, kind
     s["source"] = Path(path).as_posix()
     s["kind"] = kind
     return s, kind
@@ -154,6 +176,8 @@ def run_usage(run_dir, meta):
         src = attempt_source(att, run_dir)
         if not src:
             row["status"] = "unsupported" if att.get("agent") == "cursor" else "no transcript"
+            if att.get("session_file"):
+                row["problem"] = str(att["session_file"])       # what went wrong when it was collected
         else:
             s, kind = parse_file(src, att.get("agent") if att.get("agent") in PARSERS else None)
             if s is None:
@@ -170,6 +194,22 @@ def run_usage(run_dir, meta):
         total["mixed_agents"] = True  # token meaning differs per CLI: compare attempts, not this sum
         total["agents"] = agents
     return {"total": total, "attempts": atts}
+
+
+MISSING = "token 用量讀不到："
+
+
+def missing(usage, attempts):
+    """Attempts that did work but have no token counts, as warnings. (cursor never reports any.)"""
+    out = []
+    never_worked = {x["n"] for x in attempts if x.get("outcome") in ("launch_failed", "needs_human")}
+    for r in (usage or {}).get("attempts") or []:
+        if r.get("status") == "unsupported" or r.get("n") in never_worked:
+            continue
+        if r.get("status") != "ok" or (r.get("agent") == "opencode" and not r.get("calls")):
+            why = r.get("problem") or (r["status"] if r.get("status") != "ok" else "the export has no token counts")
+            out.append(f"{MISSING}attempt {r.get('n')}（{r.get('agent')}）：{why}")
+    return out
 
 
 def _n(s, k, w):

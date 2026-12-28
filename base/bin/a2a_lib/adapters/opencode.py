@@ -1,15 +1,40 @@
-"""OpenCode CLI adapter (v2)."""
+"""OpenCode CLI adapter: v2 (default) and 1.x (`agents.opencode.format: v1` in the local config).
+
+The version number cannot tell them apart: programs built on 1.x print their own. What differs in 1.x (1.19.6):
+- `-s` with an unknown id fails (v2 creates it), so a2a finds the session afterwards from the run folder;
+- `permission` maps patterns to actions, the last match wins, and edits are matched by the path relative to
+  the git root, or to / outside git;
+- there is no --standalone, and skills and MCP servers are written differently.
+"""
 import json
 import os
 import re
 import subprocess
-from pathlib import Path
+import time
+from datetime import datetime
+from pathlib import Path, PurePath
 
-from a2a_lib.adapters import AgentAdapter
-from a2a_lib.store import atomic_write_text, fill, merge_json, session_vars
+from a2a_lib.adapters import AgentAdapter, pkg_deny_paths
+from a2a_lib.frozen import tmp_dir
+from a2a_lib.store import CFG, atomic_write_text, die, fill, merge_json, session_vars
+from a2a_lib.usage import is_export, json_in
 
 # Taken over from the person's own config: which models exist and how to reach them. Nothing else.
 PROVIDER_KEYS = ("providers", "provider", "model", "small_model", "enabled_providers", "disabled_providers")
+START_SLACK_S = 2       # attempts are timed in whole seconds, sessions in milliseconds
+
+
+def _relative_forms(p, cwd):
+    """How 1.x may name path p when it checks an edit started from cwd."""
+    p = Path(p)
+    forms = [p.as_posix(), PurePath(*p.parts[1:]).as_posix()]
+    root = next((d for d in (Path(cwd), *Path(cwd).parents) if (d / ".git").exists()), None)
+    if root:
+        try:
+            forms.append(Path(os.path.relpath(p, root)).as_posix())
+        except ValueError:      # another drive (Windows): 1.x then uses the full path
+            pass
+    return list(dict.fromkeys(forms))
 
 
 class OpenCodeAdapter(AgentAdapter):
@@ -24,6 +49,7 @@ class OpenCodeAdapter(AgentAdapter):
         "session": {
             "id_from": "generate",
             "id_format": "ses_a2a{stamp}",
+            "list": "{command_bin} session list --standalone --format json",
             "export": "{command_bin} session export --standalone {session_id}",
         },
         "session_files": {
@@ -39,8 +65,29 @@ class OpenCodeAdapter(AgentAdapter):
         },
     }
 
+    V1 = {
+        "command": "{command_bin} {perm_arg}",
+        "default_model": None,          # the model of the person's own config
+        "perm_arg": {},                 # the permission map in opencode.json says it
+        "session": {
+            "list": "{command_bin} session list --format json",
+            "export": "{command_bin} export {session_id}",
+        },
+        "session_files": {},            # written by _write_session_files
+    }
+
+    def v1(self):
+        fmt = str((CFG.get("agents", {}).get(self.key) or {}).get("format", "v2"))
+        if fmt not in ("v1", "v2"):
+            die(f"agents.opencode.format 要寫 v1 或 v2，不是 {fmt!r}")
+        return fmt == "v1"
+
+    def cfg(self):
+        own = CFG.get("agents", {}).get(self.key) or {}
+        return {**super().cfg(), **(self.V1 if self.v1() else {}), **own}
+
     def probe_argv(self, model, prompt):
-        argv = [self.cfg()["command_bin"], "run", "--standalone"]
+        argv = [self.cfg()["command_bin"], "run"] + ([] if self.v1() else ["--standalone"])
         model = model or self.cfg().get("default_model")
         if model:
             argv += ["-m", model]
@@ -59,11 +106,12 @@ class OpenCodeAdapter(AgentAdapter):
         return [".opencode", ".claude", ".agents", "opencode.json", "AGENTS.md"]
 
     def isolate(self, cwd=None):
-        """Own HOME, plus --standalone in every command: the shared background service has its own environment.
+        """Own HOME, plus (v2) --standalone in every command: the shared background service has its own environment.
 
         Project discovery is off because it climbs to the filesystem root: a workspace below the person's home
         would load ~/.claude/skills and ~/.agents/skills again. The run's own config is named explicitly."""
         src_dir = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "opencode"
+        v1 = self.v1()
         conf, problem = {"$schema": "https://opencode.ai/config.json"}, None
         for name in ("opencode.json", "opencode.jsonc"):
             f = src_dir / name
@@ -72,16 +120,22 @@ class OpenCodeAdapter(AgentAdapter):
             text = re.sub(r"^\s*//.*$", "", f.read_text(encoding="utf-8"), flags=re.M)
             text = text.replace("{file:~/", f"{{file:{Path.home().as_posix()}/").replace("{file:./", f"{{file:{src_dir.as_posix()}/")
             try:
-                conf.update({k: v for k, v in json.loads(text).items() if k in PROVIDER_KEYS})
+                conf.update({k: v for k, v in json.loads(text).items() if k in PROVIDER_KEYS
+                             and not (v1 and k == "providers")})      # 1.x refuses a file with unknown keys
             except ValueError as e:
                 problem = f"讀不懂 {f.as_posix()}（{e}），worker 用不到裡面設定的模型"
-        conf.update({"share": "disabled", "update": "disable"})
+        conf.update({"share": "disabled", **({"autoupdate": False} if v1 else {"update": "disable"})})
         out = self.agent_home() / ".config" / "opencode" / "opencode.json"
         out.parent.mkdir(parents=True, exist_ok=True)
         atomic_write_text(out, json.dumps(conf, ensure_ascii=False, indent=2) + "\n")
         if os.name != "nt":
             out.chmod(0o600)     # a provider entry may hold a key
-        env = {**self.home_env(), "OPENCODE_CONFIG_PROJECT_DISABLE": "1"}
+        env = self.home_env()
+        if v1:      # not OPENCODE_CONFIG_DIR: 1.x runs `npm install` in it, for every run, before the first prompt
+            env.update({k: "1" for k in ("OPENCODE_DISABLE_PROJECT_CONFIG", "OPENCODE_DISABLE_EXTERNAL_SKILLS",
+                                         "OPENCODE_DISABLE_CLAUDE_CODE", "OPENCODE_DISABLE_AUTOUPDATE")})
+        else:
+            env["OPENCODE_CONFIG_PROJECT_DISABLE"] = "1"
         if cwd:
             env["OPENCODE_CONFIG"] = (Path(cwd) / "opencode.json").as_posix()
         return env, problem
@@ -97,7 +151,48 @@ class OpenCodeAdapter(AgentAdapter):
                     "command": [sv["command"]] + list(sv.get("args") or []),
                     "environment": sv.get("env") or {},
                 }
-        return {"servers": conv}
+        return conv if self.v1() else {"servers": conv}
+
+    # ---- 1.x permission map
+    def _write_session_files(self, cwd, sub):
+        if not self.v1():
+            return super()._write_session_files(cwd, sub)
+        act = "allow" if self._perm == "auto" else "ask"
+        conf = {"$schema": "https://opencode.ai/config.json", **({"model": sub["model"]} if sub["model"] else {}),
+                "permission": {**({"*": "allow"} if act == "allow" else {}), "edit": {"*": act}, "bash": {"*": act}}}
+        if self._isolated:      # project discovery is off, so it does not look in .opencode by itself
+            conf["skills"] = {"paths": [f"{sub['ws']}/.opencode/skills"]}
+        (Path(cwd) / "opencode.json").write_text(json.dumps(conf, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    def prepare_workspace(self, cwd, role_snap, mcp, ro_assets, vars_cfg, perm, env=None, **kw):
+        self._perm, self._isolated = perm, bool(env)
+        return super().prepare_workspace(cwd, role_snap, mcp, ro_assets, vars_cfg, perm, env=env, **kw)
+
+    def _deny_v1(self, cwd, write, shell=()):
+        """After the allow rules, because the last match wins. A shell command that names a protected path is refused."""
+        f = Path(cwd) / "opencode.json"
+        data = json.loads(f.read_text(encoding="utf-8"))
+        perm = data["permission"]
+        for p in write:
+            for form in _relative_forms(p, cwd):
+                perm["edit"][form] = "deny"
+                if Path(p).is_dir():
+                    perm["edit"][form + "/*"] = "deny"      # * also matches /
+        for p in shell:
+            for form in dict.fromkeys((Path(p).as_posix(), str(Path(p)))):
+                perm["bash"][f"*{form}*"] = "deny"
+        f.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    def _apply_asset_deny(self, cwd, assets):
+        if not self.v1():
+            return super()._apply_asset_deny(cwd, assets)
+        self._deny_v1(cwd, [a["path"] for a in (assets or {}).values() if not a.get("write") and not a.get("unresolved")])
+
+    def _apply_pkg_deny(self, cwd, assets):
+        if not self.v1():
+            return super()._apply_pkg_deny(cwd, assets)
+        writable = [a["path"] for a in (assets or {}).values() if a.get("write") and not a.get("unresolved")]
+        self._deny_v1(cwd, *pkg_deny_paths(writable))
 
     def prepare_session(self, cwd):
         sc = self.cfg().get("session") or {}
@@ -105,37 +200,97 @@ class OpenCodeAdapter(AgentAdapter):
             return None
         return fill(sc.get("id_format", "a2a{stamp}"), session_vars(cwd, None))
 
-    def collect_session(self, cfg, att, out_dir):
+    def send_first_prompt(self, herdr_mod, target, pane, text, att, wait_s=8):
+        """1.x makes its session when it takes the first prompt, so a session proves it did. Herdr can still say
+        idle then (seen while 1.x was installing packages: 37 s)."""
+        ok, res, sid = super().send_first_prompt(herdr_mod, target, pane, text, att, wait_s)
+        if ok or not self.v1():
+            return ok, res, sid
+        for _ in range(30):
+            sid = self.discover_session_id(att)
+            if sid:
+                return True, f"taken: session {sid} was made, although Herdr reported no work", sid
+            time.sleep(1)
+        return ok, res, None
+
+    # ---- which session belongs to an attempt
+    def _session_cmd(self, name, att, sid=""):
+        """(stdout or None, problem) of one of the session commands, run the way the worker ran.
+        Its output goes to a file: 1.x exits before a pipe is empty, and a long export was cut at 128 KiB."""
         a = self.cfg()
-        sc = a.get("session") or {}
-        sid = att.get("session_id")
-        if not sid or not sc:
-            return None
-        cwd = str(att.get("cwd") or cfg.get("ws"))
-        dest_dir = Path(out_dir)
-        dest_dir.mkdir(exist_ok=True)
-        v = session_vars(Path(cwd), sid)
-        v["command_bin"] = a.get("command_bin", self.key)
-        base = f"a{att['n']}_{att['agent']}_{sid}"
-        if sc.get("export"):
-            try:
-                p = subprocess.run(
-                    fill(sc["export"], v),
-                    shell=True,
-                    cwd=cwd,
-                    capture_output=True,
-                    text=True,
-                    encoding="utf-8",
-                    env={**os.environ, **(att.get("env") or {})},
-                )
-                if p.returncode != 0 or not p.stdout.strip():
-                    return f"export failed: {(p.stderr or '')[:200]}"
-                out = dest_dir / f"{base}.json"
-                out.write_text(p.stdout, encoding="utf-8")
-                return out.as_posix()
-            except OSError as e:
-                return f"copy failed: {e}"
-        return super().collect_session(cfg, att, out_dir)
+        cwd = str(att["cwd"])
+        v = {**session_vars(Path(cwd), sid), "command_bin": a["command_bin"]}
+        try:
+            with tmp_dir() as d:
+                with (d / "out").open("wb") as f:
+                    p = subprocess.run(fill(a["session"][name], v), shell=True, cwd=cwd, stdout=f, stderr=subprocess.PIPE,
+                                       text=True, encoding="utf-8", errors="replace", timeout=120,
+                                       stdin=subprocess.DEVNULL, env={**os.environ, **(att.get("env") or {})})
+                text = (d / "out").read_text(encoding="utf-8", errors="replace")
+        except (OSError, subprocess.TimeoutExpired) as e:
+            return None, str(e)[:200]
+        if p.returncode != 0 or not text.strip():
+            return None, (p.stderr or "no output").strip()[:200]
+        return text, None
+
+    def _export(self, att, sid):
+        """(session data, problem). The program may print other lines around the JSON."""
+        text, problem = self._session_cmd("export", att, sid)
+        if problem:
+            return None, f"export failed: {problem}"
+        data = json_in(text, is_export)
+        return (data, None) if data is not None else (None, f"export failed: the output is not JSON: {text.strip()[:80]!r}")
+
+    def find_session(self, att, run=None):
+        """(id or None, problem): the session made in the attempt's folder while the attempt ran.
+
+        Each attempt of a retried run has its own time window. When several sessions fit, only the one that was
+        given this run's BOOT.md counts; otherwise nothing is chosen. The same check always applies when the agent
+        works in the shared workspace folder (cwd_mode ws), where another run may be the one that fits."""
+        run = Path(run or att["cwd"])
+        text, problem = self._session_cmd("list", att)
+        rows = [] if text is None else json_in(text, lambda v: isinstance(v, list) and all(isinstance(x, dict) for x in v))
+        if rows is None:
+            return None, f"cannot read the session list: {text.strip()[:80]!r}"
+        cwd = os.path.normcase(Path(att["cwd"]).resolve())
+        start = datetime.fromisoformat(att["started"]).timestamp() - START_SLACK_S
+        end = datetime.fromisoformat(att["ended"]).timestamp() + START_SLACK_S if att.get("ended") else float("inf")
+        fits = [r["id"] for r in rows if r.get("id") and r.get("directory")
+                and not (r.get("parentID") or r.get("parentId"))
+                and os.path.normcase(Path(r["directory"]).resolve()) == cwd
+                and start <= (r.get("created") or 0) / 1000 <= end]
+        if len(fits) > 1 or (fits and run.resolve() != Path(att["cwd"]).resolve()):
+            boot = json.dumps((run / "BOOT.md").as_posix(), ensure_ascii=False)[1:-1]
+            told = [sid for sid in fits if boot in json.dumps((self._export(att, sid)[0] or {}).get("messages"), ensure_ascii=False)]
+            if len(told) != 1:
+                return None, f"cannot tell which session is this attempt's: {fits}"
+            fits = told
+        return (fits[0], None) if fits else (None, problem or "no session of this folder fits the time of the attempt")
+
+    def discover_session_id(self, att):
+        return self.find_session(att, att.get("run"))[0] if att.get("cwd") else None
+
+    def collect_session(self, cfg, att, out_dir):
+        """Corrects att["session_id"] when the id a2a knew is not the one the program used."""
+        att = att if att.get("cwd") else {**att, "cwd": cfg.get("ws")}
+        sid, data, problem = att.get("session_id"), None, None
+        if sid:
+            data, problem = self._export(att, sid)
+        if data is None:
+            found, why = self.find_session(att, Path(out_dir).parent)
+            if not found or found == sid:
+                return f"{problem}; {why}" if problem and why else problem or f"session not found: {why}"
+            data, problem = self._export(att, found)
+            if data is None:
+                return problem
+            att["session_id"] = sid = found
+        out = Path(out_dir) / f"a{att['n']}_{att['agent']}_{sid}.json"
+        try:
+            out.parent.mkdir(exist_ok=True)
+            out.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        except OSError as e:
+            return f"copy failed: {e}"
+        return out.as_posix()
 
     def setup_master_project(self, proj_dir, tool, slash_body=None, slash_mark=None):
         out = []
@@ -144,6 +299,9 @@ class OpenCodeAdapter(AgentAdapter):
             if written:
                 out.append(written)
         oc_json = Path(proj_dir) / "opencode.json"
-        merge_json(oc_json, ["permissions"], [{"action": "shell", "resource": f"{tool} *", "effect": "allow"}])
+        if self.v1():
+            merge_json(oc_json, ["permission", "bash"], {f"{tool} *": "allow"})
+        else:
+            merge_json(oc_json, ["permissions"], [{"action": "shell", "resource": f"{tool} *", "effect": "allow"}])
         out.append(f"{oc_json.as_posix()}（shell 放行 `{tool} *`）")
         return out

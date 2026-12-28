@@ -71,6 +71,13 @@
 | worker 規範：結束碼、長時間等待 | 沒有輸出的指令要印結束碼；等很久的外部工作先交件，完成後 `a2a notify`（`BASE_AGENT.md` §2） | 5.3.0 | E-13 |
 | 自動挑 Python | 最低 3.9；`bin/a2a`、`bin/a2a.cmd` 依序試 `A2A_PYTHON`、PATH，用第一個夠新而且有 PyYAML 的；直接跑 `a2a.py` 版本不夠會說清楚 | 5.3.0 | E-14 |
 
+| 支援 opencode 1.x 和衍生版 | 本機設定 `agents.opencode.format: v1`；對話編號由 run 資料夾找回來；`doctor --agent opencode` 走同一套（ENGINE_CONTRACT §10） | 5.4.0 | E-15 |
+| 用量讀不到會警告 | 結案時警告並寫進 run 卡；`usage --recollect` 替已結案的 run 補算 | 5.4.0 | E-15 |
+| 隔離可以關 | 本機設定 `agents.<agent>.isolate: false`，當成沒有隔離 | 5.4.0 | E-15 |
+| 送不進話時在 pane 打字 | 只有 Herdr 回 `agent_not_ready` 而且狀態明確才用（ENGINE_CONTRACT §9） | 5.4.0 | E-16 |
+| 共用資產被改，每個 run 都通知 | 各自通知自己的呼叫者 | 5.4.0 | E-32 a |
+| 工作區有殘留設定就不啟動 | 只擋沒有隔離、而且會讀上層資料夾的 agent；`clean-ws` 不動使用中的工作區 | 5.4.0 | E-32 b |
+
 ## 怎麼測試
 
 pytest 只有開發時要裝。在 repo 根執行：

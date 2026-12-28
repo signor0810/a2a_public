@@ -137,9 +137,10 @@ def asset_check(run, meta):
     return hits, new_fps
 
 
-def assets_guard(run, meta, seen_alerts=None):
+def assets_guard(run, meta):
     """Report read-only assets that changed during the run. They are used in place, unlike the role package:
-    a run works from its own snapshot, so changing roles/ (improving a role) never concerns a run."""
+    a run works from its own snapshot, so changing roles/ (improving a role) never concerns a run.
+    Every run that uses the asset tells its own caller: one change can spoil several results."""
     hits, new_fps = asset_check(run, meta)
     if not hits:
         return hits
@@ -150,17 +151,10 @@ def assets_guard(run, meta, seen_alerts=None):
                 m["assets"][name]["fingerprint"] = fp
         m.setdefault("violations", []).extend(hits)
     update_meta(run, _record_hits)
-    alerts_to_send = []
-    for h in hits:
-        key = (h["package"], h["kind"], h["changes"])
-        if seen_alerts is not None:
-            if key in seen_alerts:
-                continue
-            seen_alerts.add(key)
-        alerts_to_send.append(
-            f"violation：唯讀的角色資產在執行中被修改（無法自動還原，請自行檢查）：{h['package']}\n\n{h['changes']}"
-        )
-    _emit_alerts(run, alerts_to_send)
+    _emit_alerts(run, [
+        f"violation：唯讀的角色資產在執行中被修改（無法自動還原，請自行檢查）：{h['package']}\n\n{h['changes']}"
+        for h in hits
+    ])
     return hits
 
 
@@ -337,7 +331,15 @@ def launch(run, meta, agent_key, model, direction):
     }
     perm = rt.get("permission_mode", "auto")
     try:
-        extra_env, not_isolated = adapter.isolate(cwd)
+        extra_env, not_isolated = adapter.isolation(cwd)
+        strays = [m for m in adapter.inherit_markers() if (ws / m).exists()]
+        if strays and cwd_mode == "run" and adapter.reads_above and not_isolated and not extra_env:
+            # with cwd_mode ws, a2a itself writes such files there, so it only warns (below)
+            msg = (f"角色工作區有 {agent_key} 會讀的設定，而且它沒有隔離：{strays}（{ws.as_posix()}）。"
+                   f"執行 `a2a doctor --clean-ws {meta['role']}` 搬走再重試")
+            meta.update(update_meta(run, lambda m: m.update({"status": "launch_failed"})))
+            journal(run, f"[a2a] 沒有啟動：{msg}")
+            return False, msg
         sid = adapter.prepare_session(cwd)
         eng = engine_skills(yaml.safe_load((snap / "role.yaml").read_text(encoding="utf-8")))
         ctx = adapter.prepare_workspace(cwd, snap, mcp, assets, CFG.get("vars") or {}, perm, model=model, engine_skills=eng, env=extra_env)
@@ -743,6 +745,7 @@ def cmd_close(a):
         if captured_sid:
             att_copy["session_id"] = captured_sid
         session_file = get_adapter(att_copy["agent"]).collect_session(meta, att_copy, Path(run) / "sessions")
+        captured_sid = att_copy.get("session_id")       # collecting may have found the right one
     j = (Path(run) / "journal.md").read_text(encoding="utf-8")
 
     def _finish_close(m):
@@ -757,7 +760,7 @@ def cmd_close(a):
         })
         m["cursor"] = {"caller": m["msg_seq"], "callee": m["msg_seq"]}
         if m["attempts"]:
-            if captured_sid and not m["attempts"][-1].get("session_id"):
+            if captured_sid:
                 m["attempts"][-1]["session_id"] = captured_sid
             if session_file is not None:
                 m["attempts"][-1]["session_file"] = session_file
@@ -765,16 +768,20 @@ def cmd_close(a):
                 m["attempts"][-1].update({"outcome": "completed", "ended": closed_ts})
 
     meta = update_meta(run, _finish_close)
+    no_usage = []
     try:
-        from a2a_lib.usage import run_usage
+        from a2a_lib.usage import missing, run_usage
         u = run_usage(run, meta)
         if u:
             meta = update_meta(run, lambda m: m.update({"usage": u}))
+        no_usage = missing(u, meta["attempts"])
+        warnings += no_usage
     except Exception as e:  # usage is informational; never block a close
         journal(run, f"[a2a] token 用量讀取失敗：{e}")
     card = {}
     try:
         card = build_card(run, meta, verify_ok=verify_ok, keep_absorbed=closed_before)
+        card["warnings"] += no_usage
         write_card(run, card)
     except Exception as e:  # the card is for later review; never block a close
         journal(run, f"[a2a] run 卡寫入失敗：{e}")
@@ -891,10 +898,11 @@ def cmd_retry(a):
         if captured_sid:
             att_copy["session_id"] = captured_sid
         session_file = get_adapter(att_copy["agent"]).collect_session(meta, att_copy, Path(run) / "sessions")
+        captured_sid = att_copy.get("session_id")       # collecting may have found the right one
 
     def _finish_old(m):
         if m["attempts"]:
-            if captured_sid and not m["attempts"][-1].get("session_id"):
+            if captured_sid:
                 m["attempts"][-1]["session_id"] = captured_sid
             if session_file is not None:
                 m["attempts"][-1]["session_file"] = session_file
@@ -1323,7 +1331,6 @@ def watch_once():
         reindex_active_runs()
     panes = live_panes()
     active = active_run_paths()
-    seen_alerts = set()
     report = []
     for r in active:
         meta = load_meta(r)
@@ -1339,7 +1346,7 @@ def watch_once():
                 _emit_alerts(r, [wa[1]])
             meta = update_meta(r, lambda m: m.update({"budget_wall_alerted": wa[0]}))
             report.append(f"{meta['run_id']}: {wa[1]}")
-        viol = bool(assets_guard(r, meta, seen_alerts=seen_alerts))
+        viol = bool(assets_guard(r, meta))
         if viol:
             report.append(f"{meta['run_id']}: read-only asset VIOLATION")
             meta = load_meta(r)

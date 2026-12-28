@@ -41,6 +41,7 @@ def _skills_in(folder):
 
 class AgyAdapter(AgentAdapter):
     key = "agy"
+    reads_above = False     # the empty .hg in the run folder stops it, isolated or not
     DEFAULTS = {
         "command_bin": "agy",
         "command": "{command_bin} {model_arg} {perm_arg} --settings {ws}/.a2a/agy_settings.json",

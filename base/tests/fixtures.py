@@ -446,7 +446,8 @@ class IsolatedA2A:
                     return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="")
                 return subprocess.CompletedProcess(cmd, 0, stdout=listing, stderr="")
             if isinstance(cmd, str) and "opencode session export" in cmd:
-                return subprocess.CompletedProcess(cmd, 0, stdout='{"session":"exported"}\n', stderr="")
+                kwargs["stdout"].write(b'{"messages": []}\n')
+                return subprocess.CompletedProcess(cmd, 0, stderr="")
             return fixture._orig_subprocess_run(cmd, *args, **kwargs)
 
         subprocess.run = fake_run

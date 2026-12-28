@@ -96,8 +96,9 @@ class CwdModeTests(unittest.TestCase):
                 rid = res["run_id"]
                 meta1 = json.loads((rdir / "meta.json").read_text(encoding="utf-8"))
                 self.assertEqual(meta1["attempts"][0]["cwd"], ws_runner.as_posix())
-                # Clean runner_temp before switching claude to run mode & retrying onto run_dir
-                fx.run_cli(a2a, ["doctor", "--clean-ws", "runner"])
+                # refused: the run is open and its agent uses the settings in the workspace folder
+                with self.assertRaises(SystemExit):
+                    fx.run_cli(a2a, ["doctor", "--clean-ws", "runner"])
 
             self._set_cwd_mode(fx, "claude", "run")
             with fx.activate() as a2a:

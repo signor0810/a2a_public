@@ -9,6 +9,7 @@ vars:
 agents:
   opencode:
     default_model: "<provider>/<model>"
+    # format: v1         # OpenCode 1.x 或衍生版
 
 # ── Windows（用這段時，刪掉上面那段並拿掉每行開頭的「# 」）──
 # workspace_fallback: D:/a2a/scratch

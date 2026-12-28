@@ -198,6 +198,8 @@ def main():
     p.add_argument("--since", help="only runs created at/after this ISO date, e.g. 2026-12-06")
     p.add_argument("--file", help="read any transcript (e.g. your own top-level Claude session .jsonl)")
     p.add_argument("--kind", choices=["claude", "agy", "opencode"], help="with --file: transcript format (auto-detected)")
+    p.add_argument("--recollect", action="store_true",
+                   help="closed runs without token counts: find the session again, export it and count (one run, --role, or all)")
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_usage)
 

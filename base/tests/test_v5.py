@@ -178,7 +178,7 @@ class V5Tests(unittest.TestCase):
             self.fx.run_cli(a2a, ["close", c2["run_id"], "--verdict", "abandoned"])
             self.reply_result(a2a, p2["run_dir"], front=f"degraded:\n  - {{child: {c2['run_id']}, missing: [x]}}\n")
             out, _ = self.fx.run_cli(a2a, ["close", p2["run_id"], "--verdict", "accepted"])
-            self.assertNotIn("warnings", json.loads(out))
+            self.assertNotIn("degraded", str(json.loads(out).get("warnings")))
             # save-eval also works while another run of the same role is open (5.1.1)
             p3 = self.call(a2a, "intern")
             p4 = self.call(a2a, "intern")

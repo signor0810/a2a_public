@@ -40,5 +40,5 @@ worker 端（收任務、reply、retro）的規範在 BASE_AGENT.md；這個 ski
 ## 檢查與量測
 - `a2a team check`：隊伍裡有哪些角色、agent/model、參數。
 - `a2a doctor --role <role>`：用角色設定的 agent/model 送一句話，幾秒內知道模型名稱對不對、登入是否有效（`--fallbacks` 連備援一起測）。
-- `a2a usage <run_id>`、`a2a usage --role <role>`：token 用量；`a2a usage --file <transcript>` 量任何 session。「—」= 該 CLI 不回報這欄。
+- `a2a usage <run_id>`、`a2a usage --role <role>`：token 用量；`a2a usage --file <transcript>` 量任何 session。「—」= 該 CLI 不回報這欄。結案後警告用量讀不到時：`a2a usage <run_id> --recollect` 補算。
 - `a2a budget <run_id>`：這棵呼叫樹的預算與目前 run 數。

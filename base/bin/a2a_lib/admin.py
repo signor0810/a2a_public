@@ -400,15 +400,33 @@ def _scan_direct_herdr_prompt(proj_dir):
     return hits
 
 
+def _runs_working_in(ws):
+    """Open runs whose agent was started in the workspace folder itself, not in its own run folder."""
+    out = []
+    for f in sorted(ws.glob("*/meta.json")):
+        try:
+            m = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        last = (m.get("attempts") or [{}])[-1]
+        if m.get("status") != "closed" and last.get("cwd") and Path(last["cwd"]).resolve() == ws.resolve():
+            out.append(m.get("run_id"))
+    return out
+
+
 def _doctor_clean_ws(role_name=None):
     reg = registry().get("roles") or {}
     targets = [role_name] if role_name else list(reg.keys())
     markers = set(_all_inherit_markers()) | {".a2a"}
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    cleaned = {}
+    cleaned, refused = {}, {}
     for r in targets:
         ws = role_ws(r)
         if not ws.exists():
+            continue
+        using = _runs_working_in(ws)
+        if using:
+            refused[r] = f"這些 run 還沒結案，正在用工作區根目錄的設定（cwd_mode: ws）：{using}"
             continue
         found = [m for m in sorted(markers) if (ws / m).exists()]
         if not found:
@@ -421,7 +439,9 @@ def _doctor_clean_ws(role_name=None):
             shutil.move(str(src), str(dest / m))
             moved.append(m)
         cleaned[r] = {"workspace": ws.as_posix(), "archived_to": dest.as_posix(), "items": moved}
-    print(json.dumps({"cleaned": cleaned}, ensure_ascii=False, indent=2))
+    print(json.dumps({"cleaned": cleaned, **({"refused": refused} if refused else {})}, ensure_ascii=False, indent=2))
+    if refused:
+        raise SystemExit(1)
 
 
 def _doctor_agent(agent_key, cwd_mode_override=None):
@@ -441,7 +461,7 @@ def _doctor_agent(agent_key, cwd_mode_override=None):
     (snap_dir / "skills" / "doctor-ping" / "SKILL.md").write_text("---\nname: doctor-ping\ndescription: diag\n---\nOK\n", encoding="utf-8")
 
     cwd = run_dir if cwd_mode == "run" else ws_base
-    extra_env, not_isolated = adapter.isolate(cwd)
+    extra_env, not_isolated = adapter.isolation(cwd)
     dummy_mcp = {"doctor-dummy": {"command": "python", "args": ["-c", "import time; time.sleep(0.1)"]}} if caps["supports_mcp"] else {}
     ctx = adapter.prepare_workspace(cwd, snap_dir, dummy_mcp, {}, CFG.get("vars") or {}, "auto", model=None, env=extra_env)
     sid = adapter.prepare_session(cwd)
@@ -495,7 +515,10 @@ def _doctor_agent(agent_key, cwd_mode_override=None):
     t_ok, t_res = herdr("notification", "show", f"A2A doctor ({agent_key})", "--body", f"startup={startup}", "--sound", "request")
     toast_res = t_res if t_ok else str(t_res)
 
+    sid = att.get("session_id")         # collecting may have found the right one
     sess_ok = bool(session_file) and Path(session_file).exists()
+    from a2a_lib.usage import missing, run_usage
+    usage = run_usage(run_dir, {"attempts": [{**att, "session_file": session_file}]})
     overall = (startup == "ready") and bool(prompt_ok) and sess_ok
     out = {
         "agent": agent_key,
@@ -511,6 +534,8 @@ def _doctor_agent(agent_key, cwd_mode_override=None):
         "session_id": sid,
         "session_file": session_file,
         "session_collected": sess_ok,
+        "usage": usage["total"],
+        "warnings": missing(usage, [att]),
         "toast": toast_res,
         "ok": overall,
     }
@@ -592,7 +617,7 @@ def _doctor_role(role, include_fallbacks=False, agent=None, model=None, timeout=
             if not ok_name:
                 r.update(ok=False, error=f"model 名稱不在 `{ad.cfg()['command_bin']}` 的模型清單裡", suggest=sugg)
             else:
-                extra_env, not_isolated = ad.isolate()
+                extra_env, not_isolated = ad.isolation()
                 env = dict(os.environ, **extra_env)
                 cwd = tempfile.mkdtemp(prefix=f"{role}_{ag}_", dir=tmp_root)
                 argv = ad.probe_argv(m, f"Reply with exactly {PROBE_TOKEN} and nothing else.")
@@ -666,7 +691,7 @@ def cmd_doctor(a):
                 f"agents.{k}.command_bin 找不到可執行檔：{cb}（a2a 直接執行程式、不經過 shell，"
                 f"alias 無效；請改成 PATH 上的 wrapper script 或完整路徑。沒裝這個 CLI 可忽略）")
             continue
-        not_isolated = get_adapter(k).isolate()[1]
+        not_isolated = get_adapter(k).isolation()[1]
         agents_status[k]["isolated"] = not not_isolated
         if not_isolated:
             warnings.append(f"agents.{k} 沒有完全隔離：{not_isolated}")
@@ -769,10 +794,57 @@ def cmd_doctor(a):
         sys.exit(2 if any("'master'" in p for p in problems) else 1)
 
 
+def _recollect_usage(a):
+    """Look for the session again and count its tokens, for closed runs that have none."""
+    from a2a_lib import usage as U
+    from a2a_lib.card import read_card, write_card
+    from a2a_lib.store import load_meta, resolve_run, update_meta
+    if a.target:
+        runs = [resolve_run(a.target)]
+    else:
+        runs = []
+        for role in [a.role] if a.role else sorted(registry().get("roles") or {}):
+            try:
+                runs += [f.parent for f in sorted(role_ws(role).glob("*/meta.json"))]
+            except SystemExit:
+                continue
+    rows = []
+    for run in runs:
+        try:
+            meta = load_meta(run)
+        except (OSError, ValueError):
+            continue
+        if meta.get("status") != "closed":
+            if a.target:
+                die("the run is still open; its usage is counted when it closes", 2)
+            continue
+        if not a.target and a.since and meta.get("created", "") < a.since:
+            continue
+        lacking = {r["n"] for r in (U.run_usage(run, meta) or {}).get("attempts") or [] if U.missing({"attempts": [r]}, meta["attempts"])}
+        if not lacking:
+            continue
+        for att in meta["attempts"]:
+            if att["n"] not in lacking or att.get("agent") not in (CFG.get("agents") or {}):
+                continue
+            att.setdefault("ended", meta.get("closed"))
+            att["session_file"] = get_adapter(att["agent"]).collect_session(meta, att, run / "sessions")
+        u = U.run_usage(run, meta)
+        update_meta(run, lambda m: m.update({"attempts": meta["attempts"], "usage": u}))
+        left, card = U.missing(u, meta["attempts"]), read_card(run)
+        if card:
+            card["warnings"] = [w for w in card.get("warnings") or [] if not w.startswith(U.MISSING)] + left
+            write_card(run, card)
+        rows.append({"run_id": meta["run_id"], "filled": len(lacking) - len(left), "warnings": left})
+    print(json.dumps(rows, ensure_ascii=False, indent=2))
+
+
 def cmd_usage(a):
     """Token usage per run / role / agent+model, from session transcripts."""
     from a2a_lib import usage as U
     from a2a_lib.store import load_meta, resolve_run
+    if a.recollect:
+        _recollect_usage(a)
+        return
     if a.file:
         s, kind = U.parse_file(a.file, a.kind)
         if s is None:
@@ -978,7 +1050,7 @@ def cmd_dev(a):
         die(f"a2a dev supports claude and agy, not '{agent_key}' (use --agent)")
     adapter = get_adapter(agent_key)
     model = a.model or role_model(rt, agent_key) or adapter.cfg().get("default_model")
-    extra_env, not_isolated = adapter.isolate(pkg)
+    extra_env, not_isolated = adapter.isolation(pkg)
 
     src = pkg / "skills"
     sources = {

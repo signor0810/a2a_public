@@ -463,7 +463,8 @@ a2a roles                        # 已登記的角色、版本、commit；不該
 a2a doctor                       # 環境：Herdr、vars 路徑、上層目錄有沒有會被繼承的設定、專案裡有沒有人直接打 herdr agent prompt
 a2a doctor --role intern         # 用角色的 agent/model 送一句話：模型名稱、登入（§16.8）
 a2a doctor --agent claude        # 真的開一個最小 run：啟動、skill、假 MCP、session 回收、通知（可加 --cwd-mode run|ws）
-a2a doctor --clean-ws [role]     # 把角色工作區根目錄的舊設定封存到 _legacy/&lt;時間&gt;/
+a2a doctor --clean-ws [role]     # 把角色工作區根目錄的舊設定封存到 _legacy/&lt;時間&gt;/（有 run 正在用就不動）
+a2a usage [run] --recollect      # 已結案、沒有 token 用量的 run：重新找對話並補算
 a2a doctor --reindex             # 從 state/runs.jsonl ＋ 各 meta.json 重建 active_runs.json</code></pre>
 <p>四家 agent 在本機都跑過 <code>doctor --agent</code>：claude、agy、cursor、opencode 都通過（opencode 用 DGX Qwen，見 §33）。</p>
 

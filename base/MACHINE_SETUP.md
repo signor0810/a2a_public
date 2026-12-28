@@ -25,7 +25,9 @@
 | `agents.<agent>.command_bin` | CLI 的執行檔 | PATH 上的名字 |
 | `agents.<agent>.session_root` | CLI 存對話紀錄的位置 | 該 CLI 在家目錄下的預設位置 |
 | `agent_home` | 給需要乾淨家目錄的 agent（OpenCode、agy）用，見第 4 節 | `~/a2a/agent_home` |
-| `agents.opencode.default_model` | OpenCode 的預設模型 | adapter 的預設 |
+| `agents.opencode.default_model` | OpenCode 的預設模型 | v2：adapter 的預設；1.x：你自己設定檔裡的 `model` |
+| `agents.opencode.format` | `v1`＝OpenCode 1.x 或它的衍生版 | `v2` |
+| `agents.<agent>.isolate` | `false`＝關掉隔離，見第 4 節 | `true` |
 | `role_vars.<role>.<name>` | 某個角色在這台電腦的路徑 | 角色 `role.yaml` 的 `vars` |
 
 `base/a2a.config.yaml` 裡的任何參數也都能用同樣的寫法蓋過。
@@ -50,11 +52,11 @@ worker 只載入角色快照和 a2a 寫進 run 資料夾的設定。你個人的
 | agent | 做法 | 要做的事 |
 |---|---|---|
 | Claude Code | 啟動參數＋每個 run 的設定檔；沿用你的登入 | 不用 |
-| OpenCode（v2） | 乾淨的家目錄 `<agent_home>/opencode`，只從你的設定帶入 provider 和 model | 不用 |
+| OpenCode（v2、1.x） | 乾淨的家目錄 `<agent_home>/opencode`，只從你的設定帶入 provider 和 model | 不用；用帳號登入的才要處理，見下面 |
 | agy | 乾淨的家目錄 `<agent_home>/agy`；run 資料夾放一個空的 `.hg`，讓它不再往上層找 | 登入一次，見下面 |
 | Cursor | 還沒有驗證過的做法 | 無 |
 
-沒有隔離成功時照樣派工，但會印出警告、寫進 run 的 `journal.md`。`a2a doctor` 的 `agents.<agent>.isolated` 看得到目前狀態。
+沒有隔離成功時照樣派工，但會印出警告、寫進 run 的 `journal.md`。例外：Cursor、關掉隔離的 OpenCode 遇到角色工作區根目錄有它會讀的設定時不啟動，先執行 `a2a doctor --clean-ws <角色>`。`a2a doctor` 的 `agents.<agent>.isolated` 看得到目前狀態。
 
 agy 登入一次（Linux／macOS）：
 
@@ -62,6 +64,18 @@ agy 登入一次（Linux／macOS）：
 mkdir -p ~/a2a/agent_home/agy
 HOME=~/a2a/agent_home/agy agy      # 登入後離開
 ```
+
+OpenCode 1.x 或衍生版：
+
+```yaml
+agents:
+  opencode:
+    format: v1
+    command_bin: <執行檔名稱或路徑>
+    # isolate: false     # 換了家目錄之後登入不見時才加；worker 會讀到你個人的設定
+```
+
+設好先跑 `a2a doctor --agent opencode`：它會真的啟動、送一句話、匯出對話、讀用量。要看到 `ok: true`，而且 `warnings` 是空的。
 
 注意：
 

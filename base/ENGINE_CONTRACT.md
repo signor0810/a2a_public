@@ -1,4 +1,4 @@
-# ENGINE_CONTRACT — 引擎實際的行為（5.3.0、protocol 3）
+# ENGINE_CONTRACT — 引擎實際的行為（5.4.0、protocol 3）
 
 本檔照程式寫；和程式不一致時以程式為準，並修本檔。程式在 `bin/a2a_lib/`。
 
@@ -109,11 +109,15 @@
 
 - deny 規則：所有角色包禁寫；`assets/` 只有宣告 `write: true` 的可寫。
 - 角色包在 run 執行中可以改、可以 commit：run 用開 run 時凍結的那份（§5），不受影響，引擎也不還原任何修改。
-- 唯讀資產用指紋監看，改了只能警報。
+- 唯讀資產用指紋監看，改了只能警報。用到同一份資產的每個 run 都會通知自己的呼叫者。
 
 ## 7. 隔離：worker 看得到什麼
 
 worker 只載入角色快照和 a2a 寫進 run 的設定。沒隔離成功時照樣派工，但會警告並寫進 `journal.md`；目前狀態看 `a2a doctor` 的 `agents.<agent>.isolated`。
+
+- 本機設定 `agents.<agent>.isolate: false` 可以關掉隔離，之後都當成沒有隔離。
+- **例外，不啟動**（`launch_failed`）：沒有隔離、agent 會讀上層資料夾（轉接層的 `reads_above`；agy 不會）、`cwd_mode: run`，而且角色工作區根目錄有它會讀的設定。用 `a2a doctor --clean-ws <角色>` 搬走後再 `retry`。更上層的資料夾只警告。`cwd_mode: ws` 只警告，因為 a2a 自己也把設定寫在那裡。
+- `clean-ws` 遇到還沒結案、直接在工作區根目錄工作的 run，會略過那個角色並回錯誤碼。
 
 **claude**（`adapters/claude.py`）
 - 啟動帶 `--setting-sources project,local --strict-mcp-config`：個人的 skill、plugin、hook、MCP 都不載入；登入沿用。
@@ -132,10 +136,10 @@ worker 只載入角色快照和 a2a 寫進 run 的設定。沒隔離成功時照
 |---|---|---|---|---|
 | skill 目錄 | `.claude/skills` | `.agents/skills` | `.cursor/skills` | `.opencode/skills` |
 | 角色 MCP | 有 | 有 | 有 | 有 |
-| deny 規則 | 檔案＋shell 指令 | 檔案＋指令 | 檔案寫入 | 檔案編輯 |
+| deny 規則 | 檔案＋shell 指令 | 檔案＋指令 | 檔案寫入 | 檔案編輯（1.x 加 shell 指令） |
 | 列得出 model（派工前檢查） | 否 | 是 | 是 | 是 |
-| 確認收到第一句話 | Herdr 狀態 | 自己的 log（§9） | Herdr 狀態 | Herdr 狀態 |
-| session id | 引擎指定 | 自己的 log、Herdr 回報，或從 transcript 找 | 預先建立 | 引擎產生 |
+| 確認收到第一句話 | Herdr 狀態 | 自己的 log（§9） | Herdr 狀態 | Herdr 狀態（1.x 再看對話有沒有建立） |
+| session id | 引擎指定 | 自己的 log、Herdr 回報，或從 transcript 找 | 預先建立 | 引擎產生（1.x 事後找，§10） |
 | token 用量 | 有 | 有 | 無 | 有 |
 | 隔離（§7） | 有 | 登入後有 | 無 | 有 |
 | `a2a dev` | 有 | 有 | 無 | 無 |
@@ -155,3 +159,37 @@ agy（1.6.4）在 Herdr 報 `idle` 之後幾秒才能接收輸入，這段時間
 2. 送出後等 `HandleUserInput`；20 秒內沒有：輸入框裡還有那句話就只按 Enter，否則重送一次；log 已經收到就不會再送。再等 20 秒仍沒有就是 `boot_failed`。
 3. session id 取 log 的 `Created conversation <id>`。
 4. 找不到這次的 log（其他版本、其他路徑）：退回 Herdr 狀態，並在 `journal.md` 註明。
+
+### Herdr 不肯送話時
+
+第一句話和之後的通知都先用 `herdr agent prompt`。只有它回 `agent_not_ready` 時（`herdr.send_prompt`）：
+
+1. 等 2 秒再看狀態。只有 `idle`、`done`、`working` 才繼續；有對話框或狀態不明就照原本的錯誤處理。也看畫面有沒有問題要選，因為 Herdr 會把 Claude 的信任對話框報成 `idle`。
+2. 畫面上還沒有那句話才打字。打完仍看不到，再打一次；第二次還看不到就不按 Enter，回報失敗。
+3. 按 Enter 前再看一次狀態和畫面，不會對著對話框按。
+
+## 10. opencode 1.x 與衍生版（`adapters/opencode.py`）
+
+本機設定寫 `agents.opencode.format: v1`；沒寫就是 v2，行為不變。**不看版本號**，因為衍生版印的是自己的版本。以下用公開的 1.19.6 在 Linux 實測。
+
+| | v2 | 1.x |
+|---|---|---|
+| 對話編號 | `-s <編號>`，不存在就用這個編號建立 | `-s` 給不存在的編號會回 `Session not found`，所以不帶，事後再找 |
+| 禁止規則 | `permissions` 清單 | `permission` 對照表，最後符合的算數，所以禁止放最後 |
+| `edit` 比對的路徑 | 完整路徑 | **相對路徑**：從 git 根目錄算，不在 git 裡就從 `/` 算。三種寫法都列；只寫完整路徑擋不住 |
+| `--standalone` | 每個指令都要 | 沒有這個參數 |
+| skill | `skills` 清單 | `skills.paths`；不用 `OPENCODE_CONFIG_DIR`，因為 1.x 會在那裡替每個 run 執行 `npm install`，第一句話可能要等它（實測過一次 37 秒）。關掉隔離時避不掉 |
+
+**找對話編號**：用 `session list` 找資料夾相同、在這次 attempt 期間建立、而且不是子對話的。
+
+- 有好幾筆時，看哪一筆收到這個 run 的 `BOOT.md`；分不出來就不選，並警告。
+- a2a 記的編號匯出失敗時也會這樣找，找到就更正 `meta.json`（有些衍生版收了 `-s` 卻自己另開一個）。
+- `retry` 的每次 attempt 各用自己的時間範圍。
+
+**匯出**寫到檔案，不經過 pipe：1.x 經過 pipe 只輸出前 128 KiB，JSON 會斷掉。JSON 前面多印幾行沒關係。
+
+**用量讀不到**：結案照常完成，但會警告並寫進 run 卡的 `warnings`。已結案的 run 用 `a2a usage <run> --recollect` 補算；不給 run 就處理全部，可加 `--role`、`--since`。
+
+**同一台裝了 v2 和 1.x** 時不要關隔離：兩者預設用同一個資料庫檔，1.x 會拒絕開 v2 的（`Database is not empty and has no session table`）。
+
+**還沒測過**：Cursor 當呼叫者、1.x 衍生版當 worker 的組合。DGX 測「Claude 呼叫公開的 1.x」，Windows 測「Cursor 呼叫 Claude 或 agy」；合起來只能在使用者的那個環境驗證。換到那裡先跑 `a2a doctor --agent opencode`。
