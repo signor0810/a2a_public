@@ -12,6 +12,7 @@
 | E-38 | 2026-12-28 | 所有 opencode worker 共用 `agent_home` 的 `opencode.json`，每次 `call` 都改寫；兩個 `call` 的來源設定不同時，正在跑的 worker 會變成「Model unavailable」。可考慮每個 run 一份 | 未決定 |
 | E-39 | 2026-12-28 | 同一個分頁開太多 worker，窗格只剩 1～2 個字寬：Herdr 會把沒做完的報成 `idle`，看畫面的判斷也可能失效。可考慮太窄時改開新分頁 | 未決定 |
 | E-40 | 2026-12-28 | worker 整份覆寫 `journal.md` 時，引擎寫的 `[a2a]` 紀錄會不見。可考慮引擎另存一份 | 未決定 |
+| E-41 | 2026-12-28 | Windows 上用反斜線寫 run（`intern\<run>`）時，`status` 回 `run not found`；其他收 run 的指令走同一個 `store.resolve_run`，應該也一樣（只實測 `status`）。直接報錯，不會做錯事。可考慮在 `resolve_run` 一處換成 `/`；`decide` 已自己處理 | 未決定 |
 
 ## 已排定
 
