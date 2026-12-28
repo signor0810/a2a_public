@@ -223,12 +223,12 @@ def test_candidate_assets(a2a, usual, tmp_path):
 def test_workers_may_not_write_to_the_copy_while_it_is_tried(a2a, usual, tmp_path):
     copy = copy_of(a2a, tmp_path)
     code = "from a2a_lib.adapters import pkg_deny_paths; print('\\n'.join(p.as_posix() for p in pkg_deny_paths()[0]))"
-    role_md = (copy / "ROLE.md").as_posix()
-    assert role_md not in a2a.python(code)
+    folder = copy.as_posix()
+    assert folder not in a2a.python(code).splitlines()
     run = start(a2a, "--candidate", copy)
-    assert role_md in a2a.python(code)
+    assert folder in a2a.python(code).splitlines()
     a2a.run("close", run, "--verdict", "abandoned")
-    assert role_md not in a2a.python(code)
+    assert folder not in a2a.python(code).splitlines()
 
 
 # ---------------------------------------------------------------- finished but not closed

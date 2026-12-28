@@ -37,7 +37,12 @@ def _strings(v):
 def check(name, args, deny, run):
     """The answer for Hermes: {} lets the call through."""
     args = args or {}
-    blocked = [_norm(p) for p in deny["write"]]
+    rules = [(_norm(re.sub(r"/\*\*$", "", p)), kind == "write") for kind in ("write", "keep") for p in deny.get(kind, ())]
+
+    def blocked(p):
+        """The most specific rule decides: a writable asset inside a protected folder, a read-only one inside that."""
+        hits = [(len(r), no) for r, no in rules if _under(_norm(p), r)]
+        return bool(hits) and max(hits)[1]
 
     def full(p):
         p = os.path.expanduser(str(p).strip().strip("'\""))
@@ -53,7 +58,7 @@ def check(name, args, deny, run):
         if args.get("patch"):
             new["patch"] = PATCH_FILE.sub(lambda m: m.group(1) + full(m.group(2)), str(args["patch"]))
         for p in [new.get("path")] + [m.group(2) for m in PATCH_FILE.finditer(str(new.get("patch") or ""))]:
-            if p and any(_under(_norm(p), b) for b in blocked):
+            if p and blocked(p):
                 return refuse(p)
         # Hermes resolves a relative path from wherever the last `cd` went: say exactly which file was checked
         return {"action": "modify", "args": new} if new != args else {}
@@ -69,7 +74,7 @@ def check(name, args, deny, run):
 
 def main():
     deny = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))["deny"]
-    rules = {k: [d["path"] for d in deny if d["for"] == k] for k in ("write", "shell")}
+    rules = {k: [d["path"] for d in deny if d["for"] == k] for k in ("write", "keep", "shell")}
     rules["write"].append(sys.argv[1])
     call = json.loads(sys.stdin.buffer.read().decode("utf-8"))
     print(json.dumps(check(call.get("tool_name"), call.get("tool_input"), rules, sys.argv[2])))

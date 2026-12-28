@@ -109,6 +109,60 @@ def test_closing_keeps_the_session_and_stops_the_work(fx, monkeypatch):
         assert ("gateway stop", root) in [c[:2] for c in fx.hermes_calls]
 
 
+def test_a_profile_in_use_goes_once_the_gateway_has_stopped(fx, monkeypatch):
+    """Windows: the gateway keeps state.db open, so the profile can only be deleted after it."""
+    person(fx)
+    real, up = fx.hermes, {"gateway": True}
+
+    def held(args, env):
+        if args[:2] == ["gateway", "stop"] and Path(env["HERMES_HOME"]).name == ".hermes":
+            up["gateway"] = False
+        if args[:2] == ["profile", "delete"] and up["gateway"]:
+            return "WinError 32"
+        return real(args, env)
+    monkeypatch.setattr(fx, "hermes", held)
+    with fx.activate() as a2a:
+        one, att1, _ = start(fx, a2a, monkeypatch)
+        two, att2, _ = start(fx, a2a, monkeypatch)
+        fx.run_cli(a2a, ["close", str(one), "--verdict", "accepted", "--no-verify"])
+        assert up["gateway"] and Path(att1["env"]["HERMES_HOME"]).is_dir()      # the other worker needs the gateway
+        fx.run_cli(a2a, ["close", str(two), "--verdict", "accepted", "--no-verify"])
+        assert not up["gateway"]
+        assert not Path(att1["env"]["HERMES_HOME"]).exists() and not Path(att2["env"]["HERMES_HOME"]).exists()
+
+
+def test_gateway_that_may_not_start_from_this_shell_starts_from_a_pane(fx, monkeypatch):
+    person(fx)
+    with fx.activate() as a2a:
+        from a2a_lib.adapters.hermes import HermesAdapter
+        said = iter([(False, "windows_breakaway_unavailable"), (True, "running")])
+        run_ = HermesAdapter._run
+        monkeypatch.setattr(HermesAdapter, "_run", lambda self, *a, **k: next(said) if a[:2] == ("gateway", "ensure") else run_(self, *a, **k))
+        herdr, cmds = fx.herdr.handle, []
+
+        def handle(args):
+            if args[:2] == ["pane", "run"] and "hermes_gateway.py" in args[3]:
+                cmds.append(args)
+                ask = json.loads(Path(args[3].split('"')[3]).read_text(encoding="utf-8"))
+                assert ask["argv"][1:3] == ["gateway", "ensure"]
+                Path(ask["out"]).write_text("started", encoding="utf-8")
+            return herdr(args)
+        monkeypatch.setattr(fx.herdr, "handle", handle)
+        _, att, _ = start(fx, a2a, monkeypatch)
+        assert att["isolated"] is True and len(cmds) == 1
+        assert ["pane", "close", cmds[0][2]] in [list(c) for c in fx.herdr.calls]
+
+
+def test_the_pane_that_starts_the_gateway_passes_nothing_on(tmp_path):
+    ask, out = tmp_path / "a.json", tmp_path / "out"
+    ask.write_text(json.dumps({"argv": [sys.executable, "-c", "import json, os; print(json.dumps(dict(os.environ)))"],
+                               "home": "H", "out": str(out)}), encoding="utf-8")
+    subprocess.run([sys.executable, str(GUARD.with_name("hermes_gateway.py")), str(ask)], check=True,
+                   env={**os.environ, "A2A_RUN_DIR": "x", "HERDR_PANE_ID": "y", "HERMES_X": "z"})
+    env = json.loads(out.read_text(encoding="utf-8"))
+    assert env["HERMES_HOME"] == "H" and not {"A2A_RUN_DIR", "HERDR_PANE_ID", "HERMES_X"} & set(env)
+
+
 def test_retry_starts_a_new_profile(fx, monkeypatch):
     person(fx)
     with fx.activate() as a2a:
@@ -137,9 +191,16 @@ def test_mcp_servers_and_deny_rules(fx, monkeypatch):
         assert conf["mcp_servers"]["twse-local"]["env"] == {"TWSE_MODE": "test"}
         deny = json.loads((run / ".a2a" / "hermes.json").read_text(encoding="utf-8"))["deny"]
         pkg = (fx.roles_root / "stock_data_collector").as_posix()
-        assert {"for": "write", "path": f"{pkg}/ROLE.md"} in deny and {"for": "shell", "path": f"{pkg}/ROLE.md"} in deny
-        assert {"for": "write", "path": f"{pkg}/assets/bin"} in deny
-        assert not [d for d in deny if "facts.sqlite" in d["path"]]
+        assert {"for": "shell", "path": f"{pkg}/ROLE.md"} in deny
+        assert [d["for"] for d in deny if "facts.sqlite" in d["path"]] == ["keep"]
+        from a2a_lib.hermes_guard import check
+        rules = {k: [d["path"] for d in deny if d["for"] == k] for k in ("write", "keep", "shell")}
+
+        def refused(p):
+            return check("write_file", {"path": str(p)}, rules, str(run)).get("action") == "block"
+        for p in ("ROLE.md", "HACK.md", "assets/new.txt", "assets/bin/facts_db.py", "assets/bin/new.py", "../new_role/role.yaml"):
+            assert refused(f"{pkg}/{p}"), p
+        assert not refused(f"{pkg}/assets/facts.sqlite") and not refused(run / "work" / "x")
 
 
 # ---------------------------------------------------------------- the hook

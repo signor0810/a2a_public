@@ -112,7 +112,8 @@ def test_config_uses_the_1x_format_and_denies_last(fx):
     role_md = fx.roles_root / "intern" / "ROLE.md"
     assert list(edit)[0] == "*" and edit["*"] == "allow" and set(list(edit.values())[1:]) == {"deny"}
     # 1.x compares an edit by its path relative to the git root, or to / outside git
-    assert role_md.as_posix() in edit and "/".join(role_md.parts[1:]) in edit
+    roles = fx.roles_root
+    assert {f"{roles.as_posix()}/*", "/".join(roles.parts[1:]) + "/*"} <= set(edit)      # * also matches /
     assert list(bash)[0] == "*" and bash[f"*{role_md.as_posix()}*"] == "deny"
     own = json.loads((fx.tmp / "agent_home" / "opencode" / ".config" / "opencode" / "opencode.json").read_text(encoding="utf-8"))
     assert own["autoupdate"] is False and "update" not in own
@@ -125,7 +126,7 @@ def test_deny_paths_relative_to_a_git_root(fx):
         no_herdr_ids(fx)
         run = call(fx, a2a)
     edit = json.loads((run / "opencode.json").read_text(encoding="utf-8"))["permission"]["edit"]
-    assert Path(os.path.relpath(fx.roles_root / "intern" / "ROLE.md", fx.ws_root)).as_posix() in edit
+    assert Path(os.path.relpath(fx.roles_root, fx.ws_root)).as_posix() + "/*" in edit
 
 
 def test_session_is_found_by_folder_and_usage_is_counted(fx):

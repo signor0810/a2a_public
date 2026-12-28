@@ -125,7 +125,8 @@
 
 ## 6. 角色包保護（`adapters/__init__.py`、`protocol.py`）
 
-- deny 規則：所有角色包禁寫；`assets/` 只有宣告 `write: true` 的可寫。
+- deny 規則：整個角色資料夾（`roles_root`）和其他位置的角色包禁寫，包含 worker 新增的檔案和新角色；`assets/` 只有宣告 `write: true` 的可寫。
+- 角色有可寫資產、或工作區放在角色資料夾裡時，規則改成逐項列出開 run 時已有的檔案，旁邊**新增**的檔案擋不到（Hermes 例外，它的檢查腳本認得例外清單）。
 - 角色包在 run 執行中可以改、可以 commit：run 用開 run 時凍結的那份（§5），不受影響，引擎也不還原任何修改。
 - 引擎資料夾（`base/`）禁止用編輯工具寫（`engine_deny_paths`）；shell 不擋，因為 worker 要從那裡執行 a2a。工作區放在 `base/` 裡時，那個 run、它的工作區和 `workspace_fallback` 除外，其餘逐項禁寫；這時 `base/` 最上層新增的檔案擋不到。
 - 唯讀資產用指紋監看，改了只能警報。用到同一份資產的每個 run 都會通知自己的呼叫者。
@@ -154,7 +155,9 @@ worker 只載入角色快照和 a2a 寫進 run 的設定。沒隔離成功時照
 - Hermes 每個資料夾有一個共用的背景程式（gateway），真正的工作在那裡做：關 pane 不會停，環境變數也是第一個啟動它的人的。所以 a2a 用自己的資料夾 `<agent_home>/hermes/.hermes`，每個 attempt 開一個 profile（`a2a-<編號>`），設定、對話、skill 各自獨立。
 - 只帶入個人設定的 provider、model、`reasoning_effort`，以及 `.env` 裡名稱以 `_API_KEY`、`_BASE_URL` 結尾的行；這兩個檔只有本人能讀。`auth.json` 用連結共用。個人的 hook、MCP、記憶、skill、聊天平台的 token 都不帶。
 - run 的變數靠 `terminal.client_env_passthrough` 交給工具；少了它，worker 會拿到別的 run 的 `A2A_RUN_DIR`。
-- `close`、`retry` 先停掉工作，把對話寫成 `sessions/a<N>_hermes.json`，再刪掉 profile；最後一個 profile 刪掉時也停掉背景程式。只關 pane 不結案，工作會繼續。
+- `close`、`retry` 先停掉工作，把對話寫成 `sessions/a<N>_hermes.json`，再刪掉 profile；最後一個 profile 刪掉時也停掉背景程式。背景程式還開著檔案而刪不掉時（Windows），等沒有其他 worker 在用，就先停掉它再刪一次。
+- Windows 上從 Claude Code 的 shell 派工時，那個 shell 不准啟動獨立的背景程式（`windows_breakaway_unavailable`）。這時 a2a 開一個暫時的 pane 執行 `hermes_gateway.py` 來啟動，啟動完就關掉 pane。
+- 只關 pane 不結案，工作會繼續。
 - 隔離不能關（忽略 `isolate: false`），因為保護角色包的規則寫在 profile 裡。
 - 第一次啟動會替這個資料夾裝 Python 環境（約 900 MB，要連網；有快取時約半分鐘）。
 

@@ -38,7 +38,7 @@
 | `bin/a2a_lib/herdr.py` | 唯一呼叫 `herdr` 的地方；門鈴、信任對話框 |
 | `bin/a2a_lib/usage.py` | transcript 的 token 解析 |
 | `bin/a2a_lib/adapters/` | `__init__.py` 共同介面與 deny 規則；`claude.py`、`agy.py`、`cursor.py`、`opencode.py`、`hermes.py` |
-| `bin/a2a_lib/hermes_guard.py` | Hermes 每次用工具前執行的檢查（禁寫清單） |
+| `bin/a2a_lib/hermes_guard.py`、`hermes_gateway.py` | Hermes 每次用工具前執行的檢查（禁寫清單）；從另一個 pane 啟動它的背景程式 |
 | `skills/a2a/` | 引擎提供給可派工角色的手冊 |
 | `tests/` | pytest 執行；`conftest.py`（在 repo 副本上跑 CLI）與 `fixtures.py`（unittest 寫法、假的 Herdr） |
 | `a2a.config.yaml` | 每台電腦共用的設定 |

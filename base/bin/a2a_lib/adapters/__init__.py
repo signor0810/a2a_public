@@ -37,11 +37,10 @@ def _role_pkg_dirs():
     return sorted(p for p in pkgs if p.is_dir())
 
 
-def engine_deny_paths(keep=()):
-    """The engine folder, for the edit tools only: a worker runs a2a from there, but must not change it.
-    Folders in `keep` stay writable even when they are inside (a workspace may be); then the rules name everything
-    around them. A workspace that holds the engine folder does not open it."""
-    root = ROOT.resolve()
+def _around(root, keep):
+    """`root` as one path; or, when a folder in `keep` lies inside it, everything around those folders.
+    A `keep` folder that holds the root does not open it."""
+    root = Path(root).resolve()
     keep = [k for k in (Path(k).resolve() for k in keep) if root in k.parents]
 
     def around(p):
@@ -53,33 +52,30 @@ def engine_deny_paths(keep=()):
     return around(root)
 
 
-def pkg_deny_paths(writable=(), cwd=None):
-    """What a worker may not touch in role packages, as concrete paths (2026-12-13).
-
-    Write rules: every top-level entry of every package except assets/, plus each entry inside assets/
-    except this run's write: true assets. Shell rules: every top-level entry except assets/, so tools and
-    databases in assets/ stay usable from the shell (read-only assets are still guarded by their
-    fingerprint and write rules). A blanket rule on the whole roles folder blocked them (stock facts_tool)."""
-    wr = [Path(w).resolve() for w in writable]
-    write, shell = [], []
-    for pkg in _role_pkg_dirs():
-        for c in sorted(pkg.iterdir()):
-            if c.name != ASSETS_DIR:
-                write.append(c)
-                shell.append(c)
-                continue
-            if not c.is_dir():
-                continue
-            for a in sorted(c.iterdir()):
-                ar = a.resolve()
-                if any(ar == w or ar in w.parents or w in ar.parents for w in wr):
-                    continue
-                write.append(a)
-    FROZEN.mkdir(parents=True, exist_ok=True)   # the roles that running runs started from
+def protected(writable=(), cwd=None):
+    """(folders a worker may not write to with its edit tools, folders inside them that stay writable).
+    Protected: the roles folder, role packages elsewhere, the roles that running runs started from, the engine
+    folder (for the edit tools only: a worker runs a2a from there)."""
+    FROZEN.mkdir(parents=True, exist_ok=True)
+    rr = roles_root().resolve()
+    roots = ([rr] if rr.is_dir() else []) + [p for p in _role_pkg_dirs() if rr not in p.parents] + [FROZEN, ROOT.resolve()]
     # where runs live: this worker's own run and workspace, and the folder that holds all workspaces
     runs = [CFG["workspace_fallback"], *((cwd, Path(cwd).parent) if cwd else ())]
-    engine = engine_deny_paths([*wr, *(Path(str(r)).expanduser() for r in runs)])
-    return write + [FROZEN, *engine], shell + [FROZEN]
+    return roots, [Path(str(k)).expanduser().resolve() for k in (*writable, *runs)]
+
+
+def pkg_deny_paths(writable=(), cwd=None):
+    """(write rules, shell rules) as concrete paths.
+
+    Write rules name whole folders, so that new files are covered too. Only around a writable asset or a workspace
+    inside such a folder do they name what exists now; a new file next to those is not covered.
+    Shell rules: every top-level entry of every package except assets/, so tools and databases in assets/ stay
+    usable from the shell (read-only assets are still guarded by their fingerprint and write rules). A blanket
+    rule on the whole roles folder blocked them (stock facts_tool)."""
+    roots, keep = protected(writable, cwd)
+    write = [x for r in roots for x in ([r] if r == FROZEN else _around(r, keep))]
+    shell = [c for pkg in _role_pkg_dirs() for c in sorted(pkg.iterdir()) if c.name != ASSETS_DIR]
+    return write, shell + [FROZEN]
 
 
 def _deny_subs(p):

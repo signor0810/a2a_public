@@ -21,8 +21,9 @@ from pathlib import Path
 
 import yaml
 
-from a2a_lib.adapters import AgentAdapter
-from a2a_lib.store import BIN_DIR, CFG, PY, atomic_write_text, locked
+from a2a_lib import herdr as herdr_mod
+from a2a_lib.adapters import AgentAdapter, pkg_deny_paths, protected
+from a2a_lib.store import BIN_DIR, PY, atomic_write_text, locked
 
 # Taken over from the person's own config: which models exist and how to reach them. Nothing else.
 PROVIDER_KEYS = ("model", "providers", "custom_providers", "fallback_providers", "fallback_model", "bedrock", "openrouter",
@@ -42,6 +43,7 @@ WORKER = {
     "onboarding": {"profile_build": "off"},
     "hooks_auto_accept": True,      # the only hook is hermes_guard.py
 }
+CLOSED = "a2a-closed"       # in a profile whose session has been collected
 NO_TOOLSETS = ["memory", "cronjob", "messaging", "clarify", "session_search", "delegation", "connections", "computer_use"]
 
 
@@ -73,12 +75,6 @@ class HermesAdapter(AgentAdapter):
         "skills_dirs": [".hermes/skills"],
         "mcp": {"file": ".a2a/hermes.json", "merge_key": "mcp_servers"},
         "session_files": {".a2a/hermes.json": '{"deny": []}'},
-        "pkg_deny": {
-            "file": ".a2a/hermes.json",
-            "key": "deny",
-            "write_items": ['{"for": "write", "path": "{pat}"}'],
-            "shell_items": ['{"for": "shell", "path": "{pat}"}'],
-        },
         "asset_deny": {"file": ".a2a/hermes.json", "key": "deny", "item": '{"for": "write", "path": "{pat}"}'},
     }
 
@@ -99,7 +95,37 @@ class HermesAdapter(AgentAdapter):
                                errors="replace", timeout=timeout, env=env, stdin=subprocess.DEVNULL)
         except (OSError, subprocess.TimeoutExpired) as e:
             return False, str(e)[:200]
-        return p.returncode == 0, (p.stdout + p.stderr).strip()[-300:]
+        return p.returncode == 0, (p.stdout + p.stderr).strip()
+
+    def _start_gateway(self):
+        ok, said = self._run("gateway", "ensure", "--timeout", "600", timeout=660)      # the first time it installs itself
+        if not ok and "windows_breakaway_unavailable" in said:
+            # Windows ties what an agent starts from its shell to that shell. A pane of its own is not tied to it.
+            said = self._ensure_in_pane() or said
+            ok, again = self._run("gateway", "ensure", "--timeout", "60")       # still there without that pane?
+            said = said if ok else f"{said[-200:]} / {again}"
+        return ok, said
+
+    def _ensure_in_pane(self, wait_s=660):
+        """`gateway ensure` from a pane that exists only for this. Returns what it said."""
+        root, exe = self.data_root(), self.cfg()["command_bin"]
+        ask, answer = root / "a2a-gateway.json", root / "a2a-gateway.out"
+        answer.unlink(missing_ok=True)
+        ask.write_text(json.dumps({"argv": [shutil.which(exe) or exe, "gateway", "ensure", "--timeout", "600"],
+                                   "home": str(root), "out": str(answer)}), encoding="utf-8")
+        ok, res = herdr_mod.herdr("pane", "split", "--direction", "down", "--cwd", root.as_posix(), "--no-focus", "--current")
+        if not ok:
+            return f"pane split failed: {res}"
+        pane = res["result"]["pane"]["pane_id"]
+        try:
+            py = PY if " " not in PY else "python"      # a quoted program name does not start in every shell
+            herdr_mod.herdr("pane", "run", pane, f'{py} "{(BIN_DIR / "a2a_lib" / "hermes_gateway.py").as_posix()}" "{ask.as_posix()}"')
+            end = time.time() + wait_s
+            while time.time() < end and not answer.is_file():
+                time.sleep(1)
+            return answer.read_text(encoding="utf-8") if answer.is_file() else "no answer from the pane that starts it"
+        finally:
+            herdr_mod.herdr("pane", "close", pane)
 
     def isolation(self, cwd=None):
         """Not to be turned off: the rules that protect the role packages live in the worker's own profile."""
@@ -133,9 +159,9 @@ class HermesAdapter(AgentAdapter):
             problem = self._login(root, mine) or problem
             if not cwd:     # only asked how things are, or one short question (doctor)
                 return env, problem
-            ok, said = self._run("gateway", "ensure", "--timeout", "600", timeout=660)  # the first time it installs itself
+            ok, said = self._start_gateway()
         if not ok:
-            problem = f"Hermes 的背景程式沒有啟動：{said}"
+            problem = f"Hermes 的背景程式沒有啟動：{said[-300:]}"
         return {**env, "HERMES_HOME": profile.as_posix()}, problem
 
     def _lock(self):
@@ -172,6 +198,13 @@ class HermesAdapter(AgentAdapter):
             "hooks": {"pre_tool_call": [{"command": shlex.join(guard), "timeout": 60, "fail_closed": True}]},
         }, allow_unicode=True))
         return ctx
+
+    def _apply_pkg_deny(self, cwd, assets):
+        """The guard knows exceptions, so whole folders are named; new files are covered next to a writable asset too."""
+        writable = [a["path"] for a in (assets or {}).values() if a.get("write") and not a.get("unresolved")]
+        roots, keep = protected(writable, cwd)
+        rules = {"write": roots, "keep": keep, "shell": pkg_deny_paths(writable, cwd)[1]}
+        self._add_deny(cwd, ".a2a/hermes.json", "deny", [{"for": k, "path": p.as_posix()} for k, ps in rules.items() for p in ps])
 
     def _format_mcp_servers(self, servers):
         return {n: {k: v for k, v in sv.items() if k != "type" and v} for n, sv in servers.items()}
@@ -228,12 +261,17 @@ class HermesAdapter(AgentAdapter):
             att["session_id"] = att.get("session_id") or sessions[0]["id"]
             out.parent.mkdir(exist_ok=True)
             out.write_text(json.dumps(data, ensure_ascii=False, indent=2, default=str) + "\n", encoding="utf-8")
+        (home / CLOSED).touch()
         with self._lock():
             _, said = self._run("profile", "delete", home.name, "-y")
-            if not any(self.data_root().glob("profiles/a2a-*")):
+            left = list(self.data_root().glob("profiles/a2a-*"))
+            if all((p / CLOSED).is_file() for p in left):       # nobody needs the gateway any more
                 self._run("gateway", "stop")
+                for p in left:      # on Windows a file that the gateway holds open cannot be deleted before
+                    _, said = self._run("profile", "delete", p.name, "-y")
         if home.is_dir():
-            print(f"a2a warning: Hermes 的 profile 沒有刪掉，它可能還在工作：{home.as_posix()}（{said}）", file=sys.stderr)
+            print(f"a2a warning: Hermes 的 profile 沒有刪掉，它可能還在工作；最後一個 Hermes worker 結案時會再刪一次："
+                  f"{home.as_posix()}（{said[-300:]}）", file=sys.stderr)
         return out.as_posix() if sessions else "session not found: Hermes started no session"
 
     def usage_source(self, att, run_dir):

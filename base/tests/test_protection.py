@@ -84,6 +84,28 @@ def test_a_workspace_around_the_engine_folder_does_not_open_it(a2a):
     assert covers(denied(a2a, a2a.repo.parent / "run1"), a2a.repo / "base" / "a2a.config.yaml")
 
 
+def test_new_files_in_the_roles_folder_are_covered(a2a):
+    roles = a2a.repo / "roles"
+    rules = denied(a2a, a2a.ws / "run1")
+    for p in ("intern/HACK.md", "intern/assets/new", "new_role/role.yaml"):
+        assert covers(rules, roles / p), p
+    assert not covers(denied(a2a, a2a.ws / "run1", shell=1), roles / "intern" / "assets" / "tool.py")
+
+
+def test_a_writable_asset_opens_only_itself(a2a):
+    pkg = a2a.repo / "roles" / "intern"
+    (pkg / "assets").mkdir(exist_ok=True)
+    for n in ("db.txt", "ref.txt"):
+        (pkg / "assets" / n).write_text("x", encoding="utf-8")
+    (a2a.repo / "roles" / "other").mkdir()
+    code = ("import sys; from a2a_lib.adapters import pkg_deny_paths; "
+            "print('\\n'.join(p.as_posix() for p in pkg_deny_paths([sys.argv[1]])[0]))")
+    rules = [Path(x) for x in a2a.python(code, pkg / "assets" / "db.txt").splitlines()]
+    assert not covers(rules, pkg / "assets" / "db.txt")
+    for p in (pkg / "assets" / "ref.txt", pkg / "ROLE.md", a2a.repo / "roles" / "other" / "new.md"):
+        assert covers(rules, p), p
+
+
 @pytest.mark.parametrize("agent, file, rule", [
     ("claude", ".a2a/claude_settings.json", "Edit("),
     ("agy", ".a2a/agy_settings.json", "write_file("),

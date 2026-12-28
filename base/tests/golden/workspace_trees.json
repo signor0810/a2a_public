@@ -48,51 +48,14 @@
           "edit_file(<TMP>/base/**)",
           "edit_file(<TMP>/base/state/frozen)",
           "edit_file(<TMP>/base/state/frozen/**)",
-          "edit_file(<TMP>/roles/intern/.git)",
-          "edit_file(<TMP>/roles/intern/.git/**)",
-          "edit_file(<TMP>/roles/intern/LESSONS.md)",
-          "edit_file(<TMP>/roles/intern/mcp.json)",
-          "edit_file(<TMP>/roles/intern/memory)",
-          "edit_file(<TMP>/roles/intern/memory/**)",
-          "edit_file(<TMP>/roles/intern/ROLE.md)",
-          "edit_file(<TMP>/roles/intern/role.yaml)",
-          "edit_file(<TMP>/roles/intern/skills)",
-          "edit_file(<TMP>/roles/intern/skills/**)",
-          "edit_file(<TMP>/roles/intern/tools)",
-          "edit_file(<TMP>/roles/intern/tools/**)",
-          "edit_file(<TMP>/roles/reporter/.git)",
-          "edit_file(<TMP>/roles/reporter/.git/**)",
-          "edit_file(<TMP>/roles/reporter/LESSONS.md)",
-          "edit_file(<TMP>/roles/reporter/memory)",
-          "edit_file(<TMP>/roles/reporter/memory/**)",
-          "edit_file(<TMP>/roles/reporter/ROLE.md)",
-          "edit_file(<TMP>/roles/reporter/role.yaml)",
-          "edit_file(<TMP>/roles/reporter/skills)",
-          "edit_file(<TMP>/roles/reporter/skills/**)",
-          "edit_file(<TMP>/roles/reporter/tools)",
-          "edit_file(<TMP>/roles/reporter/tools/**)",
-          "edit_file(<TMP>/roles/researcher/.git)",
-          "edit_file(<TMP>/roles/researcher/.git/**)",
-          "edit_file(<TMP>/roles/researcher/LESSONS.md)",
-          "edit_file(<TMP>/roles/researcher/memory)",
-          "edit_file(<TMP>/roles/researcher/memory/**)",
-          "edit_file(<TMP>/roles/researcher/ROLE.md)",
-          "edit_file(<TMP>/roles/researcher/role.yaml)",
-          "edit_file(<TMP>/roles/researcher/skills)",
-          "edit_file(<TMP>/roles/researcher/skills/**)",
-          "edit_file(<TMP>/roles/researcher/tools)",
-          "edit_file(<TMP>/roles/researcher/tools/**)",
-          "edit_file(<TMP>/roles/runner/.git)",
-          "edit_file(<TMP>/roles/runner/.git/**)",
-          "edit_file(<TMP>/roles/runner/LESSONS.md)",
-          "edit_file(<TMP>/roles/runner/memory)",
-          "edit_file(<TMP>/roles/runner/memory/**)",
-          "edit_file(<TMP>/roles/runner/ROLE.md)",
-          "edit_file(<TMP>/roles/runner/role.yaml)",
-          "edit_file(<TMP>/roles/runner/skills)",
-          "edit_file(<TMP>/roles/runner/skills/**)",
-          "edit_file(<TMP>/roles/runner/tools)",
-          "edit_file(<TMP>/roles/runner/tools/**)",
+          "edit_file(<TMP>/roles/intern)",
+          "edit_file(<TMP>/roles/intern/**)",
+          "edit_file(<TMP>/roles/reporter)",
+          "edit_file(<TMP>/roles/reporter/**)",
+          "edit_file(<TMP>/roles/researcher)",
+          "edit_file(<TMP>/roles/researcher/**)",
+          "edit_file(<TMP>/roles/runner)",
+          "edit_file(<TMP>/roles/runner/**)",
           "edit_file(<TMP>/roles/stock_data_collector/.git)",
           "edit_file(<TMP>/roles/stock_data_collector/.git/**)",
           "edit_file(<TMP>/roles/stock_data_collector/.gitignore)",
@@ -112,51 +75,14 @@
           "write_file(<TMP>/base/**)",
           "write_file(<TMP>/base/state/frozen)",
           "write_file(<TMP>/base/state/frozen/**)",
-          "write_file(<TMP>/roles/intern/.git)",
-          "write_file(<TMP>/roles/intern/.git/**)",
-          "write_file(<TMP>/roles/intern/LESSONS.md)",
-          "write_file(<TMP>/roles/intern/mcp.json)",
-          "write_file(<TMP>/roles/intern/memory)",
-          "write_file(<TMP>/roles/intern/memory/**)",
-          "write_file(<TMP>/roles/intern/ROLE.md)",
-          "write_file(<TMP>/roles/intern/role.yaml)",
-          "write_file(<TMP>/roles/intern/skills)",
-          "write_file(<TMP>/roles/intern/skills/**)",
-          "write_file(<TMP>/roles/intern/tools)",
-          "write_file(<TMP>/roles/intern/tools/**)",
-          "write_file(<TMP>/roles/reporter/.git)",
-          "write_file(<TMP>/roles/reporter/.git/**)",
-          "write_file(<TMP>/roles/reporter/LESSONS.md)",
-          "write_file(<TMP>/roles/reporter/memory)",
-          "write_file(<TMP>/roles/reporter/memory/**)",
-          "write_file(<TMP>/roles/reporter/ROLE.md)",
-          "write_file(<TMP>/roles/reporter/role.yaml)",
-          "write_file(<TMP>/roles/reporter/skills)",
-          "write_file(<TMP>/roles/reporter/skills/**)",
-          "write_file(<TMP>/roles/reporter/tools)",
-          "write_file(<TMP>/roles/reporter/tools/**)",
-          "write_file(<TMP>/roles/researcher/.git)",
-          "write_file(<TMP>/roles/researcher/.git/**)",
-          "write_file(<TMP>/roles/researcher/LESSONS.md)",
-          "write_file(<TMP>/roles/researcher/memory)",
-          "write_file(<TMP>/roles/researcher/memory/**)",
-          "write_file(<TMP>/roles/researcher/ROLE.md)",
-          "write_file(<TMP>/roles/researcher/role.yaml)",
-          "write_file(<TMP>/roles/researcher/skills)",
-          "write_file(<TMP>/roles/researcher/skills/**)",
-          "write_file(<TMP>/roles/researcher/tools)",
-          "write_file(<TMP>/roles/researcher/tools/**)",
-          "write_file(<TMP>/roles/runner/.git)",
-          "write_file(<TMP>/roles/runner/.git/**)",
-          "write_file(<TMP>/roles/runner/LESSONS.md)",
-          "write_file(<TMP>/roles/runner/memory)",
-          "write_file(<TMP>/roles/runner/memory/**)",
-          "write_file(<TMP>/roles/runner/ROLE.md)",
-          "write_file(<TMP>/roles/runner/role.yaml)",
-          "write_file(<TMP>/roles/runner/skills)",
-          "write_file(<TMP>/roles/runner/skills/**)",
-          "write_file(<TMP>/roles/runner/tools)",
-          "write_file(<TMP>/roles/runner/tools/**)",
+          "write_file(<TMP>/roles/intern)",
+          "write_file(<TMP>/roles/intern/**)",
+          "write_file(<TMP>/roles/reporter)",
+          "write_file(<TMP>/roles/reporter/**)",
+          "write_file(<TMP>/roles/researcher)",
+          "write_file(<TMP>/roles/researcher/**)",
+          "write_file(<TMP>/roles/runner)",
+          "write_file(<TMP>/roles/runner/**)",
           "write_file(<TMP>/roles/stock_data_collector/.git)",
           "write_file(<TMP>/roles/stock_data_collector/.git/**)",
           "write_file(<TMP>/roles/stock_data_collector/.gitignore)",
@@ -283,51 +209,14 @@
           "Edit(/<TMP>/base/**)",
           "Edit(/<TMP>/base/state/frozen)",
           "Edit(/<TMP>/base/state/frozen/**)",
-          "Edit(/<TMP>/roles/intern/.git)",
-          "Edit(/<TMP>/roles/intern/.git/**)",
-          "Edit(/<TMP>/roles/intern/LESSONS.md)",
-          "Edit(/<TMP>/roles/intern/mcp.json)",
-          "Edit(/<TMP>/roles/intern/memory)",
-          "Edit(/<TMP>/roles/intern/memory/**)",
-          "Edit(/<TMP>/roles/intern/ROLE.md)",
-          "Edit(/<TMP>/roles/intern/role.yaml)",
-          "Edit(/<TMP>/roles/intern/skills)",
-          "Edit(/<TMP>/roles/intern/skills/**)",
-          "Edit(/<TMP>/roles/intern/tools)",
-          "Edit(/<TMP>/roles/intern/tools/**)",
-          "Edit(/<TMP>/roles/reporter/.git)",
-          "Edit(/<TMP>/roles/reporter/.git/**)",
-          "Edit(/<TMP>/roles/reporter/LESSONS.md)",
-          "Edit(/<TMP>/roles/reporter/memory)",
-          "Edit(/<TMP>/roles/reporter/memory/**)",
-          "Edit(/<TMP>/roles/reporter/ROLE.md)",
-          "Edit(/<TMP>/roles/reporter/role.yaml)",
-          "Edit(/<TMP>/roles/reporter/skills)",
-          "Edit(/<TMP>/roles/reporter/skills/**)",
-          "Edit(/<TMP>/roles/reporter/tools)",
-          "Edit(/<TMP>/roles/reporter/tools/**)",
-          "Edit(/<TMP>/roles/researcher/.git)",
-          "Edit(/<TMP>/roles/researcher/.git/**)",
-          "Edit(/<TMP>/roles/researcher/LESSONS.md)",
-          "Edit(/<TMP>/roles/researcher/memory)",
-          "Edit(/<TMP>/roles/researcher/memory/**)",
-          "Edit(/<TMP>/roles/researcher/ROLE.md)",
-          "Edit(/<TMP>/roles/researcher/role.yaml)",
-          "Edit(/<TMP>/roles/researcher/skills)",
-          "Edit(/<TMP>/roles/researcher/skills/**)",
-          "Edit(/<TMP>/roles/researcher/tools)",
-          "Edit(/<TMP>/roles/researcher/tools/**)",
-          "Edit(/<TMP>/roles/runner/.git)",
-          "Edit(/<TMP>/roles/runner/.git/**)",
-          "Edit(/<TMP>/roles/runner/LESSONS.md)",
-          "Edit(/<TMP>/roles/runner/memory)",
-          "Edit(/<TMP>/roles/runner/memory/**)",
-          "Edit(/<TMP>/roles/runner/ROLE.md)",
-          "Edit(/<TMP>/roles/runner/role.yaml)",
-          "Edit(/<TMP>/roles/runner/skills)",
-          "Edit(/<TMP>/roles/runner/skills/**)",
-          "Edit(/<TMP>/roles/runner/tools)",
-          "Edit(/<TMP>/roles/runner/tools/**)",
+          "Edit(/<TMP>/roles/intern)",
+          "Edit(/<TMP>/roles/intern/**)",
+          "Edit(/<TMP>/roles/reporter)",
+          "Edit(/<TMP>/roles/reporter/**)",
+          "Edit(/<TMP>/roles/researcher)",
+          "Edit(/<TMP>/roles/researcher/**)",
+          "Edit(/<TMP>/roles/runner)",
+          "Edit(/<TMP>/roles/runner/**)",
           "Edit(/<TMP>/roles/stock_data_collector/.git)",
           "Edit(/<TMP>/roles/stock_data_collector/.git/**)",
           "Edit(/<TMP>/roles/stock_data_collector/.gitignore)",
@@ -401,51 +290,14 @@
           "Write(<TMP>/base/**)",
           "Write(<TMP>/base/state/frozen)",
           "Write(<TMP>/base/state/frozen/**)",
-          "Write(<TMP>/roles/intern/.git)",
-          "Write(<TMP>/roles/intern/.git/**)",
-          "Write(<TMP>/roles/intern/LESSONS.md)",
-          "Write(<TMP>/roles/intern/mcp.json)",
-          "Write(<TMP>/roles/intern/memory)",
-          "Write(<TMP>/roles/intern/memory/**)",
-          "Write(<TMP>/roles/intern/ROLE.md)",
-          "Write(<TMP>/roles/intern/role.yaml)",
-          "Write(<TMP>/roles/intern/skills)",
-          "Write(<TMP>/roles/intern/skills/**)",
-          "Write(<TMP>/roles/intern/tools)",
-          "Write(<TMP>/roles/intern/tools/**)",
-          "Write(<TMP>/roles/reporter/.git)",
-          "Write(<TMP>/roles/reporter/.git/**)",
-          "Write(<TMP>/roles/reporter/LESSONS.md)",
-          "Write(<TMP>/roles/reporter/memory)",
-          "Write(<TMP>/roles/reporter/memory/**)",
-          "Write(<TMP>/roles/reporter/ROLE.md)",
-          "Write(<TMP>/roles/reporter/role.yaml)",
-          "Write(<TMP>/roles/reporter/skills)",
-          "Write(<TMP>/roles/reporter/skills/**)",
-          "Write(<TMP>/roles/reporter/tools)",
-          "Write(<TMP>/roles/reporter/tools/**)",
-          "Write(<TMP>/roles/researcher/.git)",
-          "Write(<TMP>/roles/researcher/.git/**)",
-          "Write(<TMP>/roles/researcher/LESSONS.md)",
-          "Write(<TMP>/roles/researcher/memory)",
-          "Write(<TMP>/roles/researcher/memory/**)",
-          "Write(<TMP>/roles/researcher/ROLE.md)",
-          "Write(<TMP>/roles/researcher/role.yaml)",
-          "Write(<TMP>/roles/researcher/skills)",
-          "Write(<TMP>/roles/researcher/skills/**)",
-          "Write(<TMP>/roles/researcher/tools)",
-          "Write(<TMP>/roles/researcher/tools/**)",
-          "Write(<TMP>/roles/runner/.git)",
-          "Write(<TMP>/roles/runner/.git/**)",
-          "Write(<TMP>/roles/runner/LESSONS.md)",
-          "Write(<TMP>/roles/runner/memory)",
-          "Write(<TMP>/roles/runner/memory/**)",
-          "Write(<TMP>/roles/runner/ROLE.md)",
-          "Write(<TMP>/roles/runner/role.yaml)",
-          "Write(<TMP>/roles/runner/skills)",
-          "Write(<TMP>/roles/runner/skills/**)",
-          "Write(<TMP>/roles/runner/tools)",
-          "Write(<TMP>/roles/runner/tools/**)",
+          "Write(<TMP>/roles/intern)",
+          "Write(<TMP>/roles/intern/**)",
+          "Write(<TMP>/roles/reporter)",
+          "Write(<TMP>/roles/reporter/**)",
+          "Write(<TMP>/roles/researcher)",
+          "Write(<TMP>/roles/researcher/**)",
+          "Write(<TMP>/roles/runner)",
+          "Write(<TMP>/roles/runner/**)",
           "Write(<TMP>/roles/stock_data_collector/.git)",
           "Write(<TMP>/roles/stock_data_collector/.git/**)",
           "Write(<TMP>/roles/stock_data_collector/.gitignore)",
@@ -534,227 +386,42 @@
         {
           "action": "edit",
           "effect": "deny",
-          "resource": "<TMP>/roles/intern/.git"
+          "resource": "<TMP>/roles/intern"
         },
         {
           "action": "edit",
           "effect": "deny",
-          "resource": "<TMP>/roles/intern/.git/**"
+          "resource": "<TMP>/roles/intern/**"
         },
         {
           "action": "edit",
           "effect": "deny",
-          "resource": "<TMP>/roles/intern/LESSONS.md"
+          "resource": "<TMP>/roles/reporter"
         },
         {
           "action": "edit",
           "effect": "deny",
-          "resource": "<TMP>/roles/intern/mcp.json"
+          "resource": "<TMP>/roles/reporter/**"
         },
         {
           "action": "edit",
           "effect": "deny",
-          "resource": "<TMP>/roles/intern/memory"
+          "resource": "<TMP>/roles/researcher"
         },
         {
           "action": "edit",
           "effect": "deny",
-          "resource": "<TMP>/roles/intern/memory/**"
+          "resource": "<TMP>/roles/researcher/**"
         },
         {
           "action": "edit",
           "effect": "deny",
-          "resource": "<TMP>/roles/intern/ROLE.md"
+          "resource": "<TMP>/roles/runner"
         },
         {
           "action": "edit",
           "effect": "deny",
-          "resource": "<TMP>/roles/intern/role.yaml"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/intern/skills"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/intern/skills/**"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/intern/tools"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/intern/tools/**"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/reporter/.git"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/reporter/.git/**"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/reporter/LESSONS.md"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/reporter/memory"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/reporter/memory/**"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/reporter/ROLE.md"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/reporter/role.yaml"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/reporter/skills"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/reporter/skills/**"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/reporter/tools"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/reporter/tools/**"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/researcher/.git"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/researcher/.git/**"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/researcher/LESSONS.md"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/researcher/memory"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/researcher/memory/**"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/researcher/ROLE.md"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/researcher/role.yaml"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/researcher/skills"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/researcher/skills/**"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/researcher/tools"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/researcher/tools/**"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/runner/.git"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/runner/.git/**"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/runner/LESSONS.md"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/runner/memory"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/runner/memory/**"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/runner/ROLE.md"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/runner/role.yaml"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/runner/skills"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/runner/skills/**"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/runner/tools"
-        },
-        {
-          "action": "edit",
-          "effect": "deny",
-          "resource": "<TMP>/roles/runner/tools/**"
+          "resource": "<TMP>/roles/runner/**"
         },
         {
           "action": "edit",
