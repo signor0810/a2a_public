@@ -156,7 +156,7 @@ worker 只載入角色快照和 a2a 寫進 run 的設定。沒隔離成功時照
 - 只帶入個人設定的 provider、model、`reasoning_effort`，以及 `.env` 裡名稱以 `_API_KEY`、`_BASE_URL` 結尾的行；這兩個檔只有本人能讀。`auth.json` 用連結共用。個人的 hook、MCP、記憶、skill、聊天平台的 token 都不帶。
 - run 的變數靠 `terminal.client_env_passthrough` 交給工具；少了它，worker 會拿到別的 run 的 `A2A_RUN_DIR`。
 - `close`、`retry` 先停掉工作，把對話寫成 `sessions/a<N>_hermes.json`，再刪掉 profile；最後一個 profile 刪掉時也停掉背景程式。背景程式還開著檔案而刪不掉時（Windows），等沒有其他 worker 在用，就先停掉它再刪一次。
-- Windows 上從 Claude Code 的 shell 派工時，那個 shell 不准啟動獨立的背景程式（`windows_breakaway_unavailable`）。這時 a2a 開一個暫時的 pane 執行 `hermes_gateway.py` 來啟動，啟動完就關掉 pane。
+- Windows 上從 Claude Code 的 shell 派工時，那個 shell 不准啟動獨立的背景程式（`windows_breakaway_unavailable`）。這時 a2a 開一個暫時的 pane 執行 `hermes_gateway.py` 來啟動，啟動完就關掉 pane。pane 本身也有同樣的限制，所以這個腳本先把自己放進一個允許背景程式的 job object。
 - 只關 pane 不結案，工作會繼續。
 - 隔離不能關（忽略 `isolate: false`），因為保護角色包的規則寫在 profile 裡。
 - 第一次啟動會替這個資料夾裝 Python 環境（約 900 MB，要連網；有快取時約半分鐘）。

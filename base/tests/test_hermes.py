@@ -153,6 +153,14 @@ def test_gateway_that_may_not_start_from_this_shell_starts_from_a_pane(fx, monke
         assert ["pane", "close", cmds[0][2]] in [list(c) for c in fx.herdr.calls]
 
 
+@pytest.mark.skipif(os.name != "nt", reason="job objects exist only on Windows")
+def test_background_programs_are_allowed_on_windows():
+    code = ("import subprocess, sys; sys.path.insert(0, sys.argv[1]); import hermes_gateway as g; assert g.allow_background() is None; "
+            "subprocess.run([sys.executable, '-c', ''], check=True, creationflags=subprocess.CREATE_BREAKAWAY_FROM_JOB)")
+    p = subprocess.run([sys.executable, "-c", code, str(GUARD.parent)], capture_output=True, text=True)
+    assert p.returncode == 0, p.stderr
+
+
 def test_the_pane_that_starts_the_gateway_passes_nothing_on(tmp_path):
     ask, out = tmp_path / "a.json", tmp_path / "out"
     ask.write_text(json.dumps({"argv": [sys.executable, "-c", "import json, os; print(json.dumps(dict(os.environ)))"],
