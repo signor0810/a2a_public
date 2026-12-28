@@ -212,6 +212,14 @@ def test_missing_usage_is_a_warning_and_can_be_filled_later(fx):
     assert not any("token 用量" in w for w in json.loads((run / "card.json").read_text(encoding="utf-8"))["warnings"])
 
 
+def test_an_attempt_that_never_started_needs_no_usage(fx):
+    with fx.activate():
+        from a2a_lib.usage import missing
+        row = {"n": 1, "agent": "opencode", "status": "no transcript"}
+        assert missing({"attempts": [row]}, [{"n": 1, "outcome": "boot_failed"}]) == []
+        assert missing({"attempts": [row]}, [{"n": 1, "outcome": "completed"}])
+
+
 class Tui:
     """Herdr says idle all the time. The CLI loses the first `lost` prompts; one it took is stored after `slow` naps."""
 
@@ -259,6 +267,77 @@ def test_first_prompt_is_proved_by_the_message_in_the_session(fx, kw, sent):
     m = meta(run)
     assert m["status"] == "working" and m["attempts"][0]["session_id"] == "ses_1"
     assert len(tui.sent) == sent
+
+
+class SlowTui(Tui):
+    """The screen is the shell's until `drawn` naps. What is typed before that is echoed there and then gone.
+    `stuck`: text typed into the box stays there until Enter."""
+
+    def __init__(self, fx, v1, drawn=0, stuck=False):
+        super().__init__(fx, v1)
+        self.drawn, self.stuck, self.enters = drawn, stuck, 0
+        self.shell, self.box, self.taken = "$ opencode -s ses_x", "", False
+
+    def draw(self):
+        self.fx.herdr.screen_text = f"  ┃  {self.box}" if self.naps >= self.drawn else self.shell
+
+    def handle(self, args):
+        cmd = tuple(args[:2])
+        if cmd == ("agent", "prompt"):
+            self.sent.append(args[3])
+            if self.naps < self.drawn:
+                self.shell += "\n" + args[3]
+            elif self.stuck:
+                self.box = args[3]
+            else:
+                self.store("ses_1", args[3])
+        if cmd == ("agent", "send-keys"):
+            self.enters += 1
+            if self.box:
+                self.store("ses_1", self.box)
+        self.draw()
+        return self._handle(args)
+
+    def nap(self, _s):
+        self.naps += 1
+
+
+@pytest.mark.parametrize("drawn, stuck, sent, enters", [
+    (3, False, 1, 0),           # waits for the box, then sends once
+    (12, False, 2, 0),          # sent too early after all (launch_timeout_s is 5 here): the echo is not the box
+    (0, True, 1, 1),            # in the box but not submitted: Enter, no second copy
+])
+def test_the_shells_echo_is_not_taken_for_the_input_box(fx, drawn, stuck, sent, enters):
+    v1 = V1(fx)
+    with fx.activate() as a2a:
+        no_herdr_ids(fx)
+        tui = SlowTui(fx, v1, drawn, stuck)
+        time.sleep = tui.nap
+        run = call(fx, a2a)
+    assert meta(run)["status"] == "working"
+    assert (len(tui.sent), tui.enters) == (sent, enters)
+
+
+def test_text_gone_after_enter_is_sent_again(fx):
+    """What happened on a busy computer: the echo was still on the screen, so only Enter was pressed."""
+    with fx.activate():
+        from a2a_lib import herdr
+        fx.herdr.agents["p1"] = {"pane_id": "p1", "agent_name": "w", "agent_status": "idle"}
+        fx.herdr.prompt_moves_to_working = False
+        sent, enters, handle = [], [], fx.herdr.handle
+
+        def screen(args):
+            if args[:2] == ["agent", "prompt"]:
+                sent.append(args[3])
+                fx.herdr.screen_text = "$ opencode\n" + args[3] if len(sent) == 1 else "  ┃ " + args[3]
+            if args[:2] == ["agent", "send-keys"]:
+                enters.append(1)
+                fx.herdr.screen_text = "  ┃  Ask anything"
+            return handle(args)
+        fx.herdr.handle = screen
+        ok, res, _ = herdr.prompt_with_proof("w", "p1", "please read this file now", lambda: (len(sent) == 2, None))
+    assert ok and len(sent) == 2 and len(enters) == 1
+    assert res == "taken after pressing Enter again, sending it again"
 
 
 def test_an_agent_that_stays_at_work_is_enough_when_sessions_cannot_be_read(fx):

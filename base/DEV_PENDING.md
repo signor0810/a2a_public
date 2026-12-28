@@ -7,6 +7,7 @@
 | id | 日期 | 項目 | 狀態 |
 |---|---|---|---|
 | E-9 | 2026-12-23 | 角色的 `mcp.json` 沒辦法指到角色快照裡的 MCP server（佔位只有設定檔 `vars`） | 未決定 |
+| E-36 | 2026-12-28 | agy 當呼叫者時，每種 a2a 指令都要人核准：放行規則寫 `python3`，引擎用的是完整路徑。可以在 `team init` 提示該加哪一條規則，不自動改使用者的全域設定；規則怎麼比對要先實測 | 未決定 |
 
 ## 已排定
 
@@ -22,6 +23,12 @@
 | 改了角色內容，要試跑 | `call --candidate`（E-19） | 另一個工作區，不產生待處理的卡 |
 
 第 1 批（E-10～E-14）、第 2 批（E-15、E-16、E-32 的兩項）已完成，見 [DEV.md](DEV.md)「已有的功能」。
+
+### Grok 轉接（第 2 批合併後、第 3 批之前）
+
+| id | 項目 | 做法 | 完成條件 |
+|---|---|---|---|
+| E-35 | Grok 轉接層（呼叫者和 worker） | Cursor CLI 會自動換成 Grok，`cursor-agent` 也改指到它。以 cursor 轉接為底，先實測再改這幾處：對話編號（用 `--session-id` 指定）、唯讀保護（用 Grok 的 deny 規則，文件沒提到會讀 `.cursor/cli.json`）、自動核准、信任資料夾、MCP、用量。舊的 cursor 轉接保留；`cursor-agent` 其實是 Grok 時要報錯，不能照跑 | Grok 呼叫 opencode、Claude 呼叫 Grok 各跑完 call → feedback → retry → close；Grok worker 改角色檔被拒；用量有數字 |
 
 ### 第 3 批：角色改版流程
 
@@ -63,8 +70,9 @@
 
 | 環境 | agent | 優先組合 |
 |---|---|---|
-| 外部 Windows、DGX | Claude、agy、opencode、Hermes | Claude 呼叫 agy |
-| 另一個環境 | Cursor CLI、Claude、opencode 1.x 衍生版 | Cursor 呼叫衍生版 |
+| 外部 Windows | Claude、agy、opencode、Hermes | Claude 呼叫 agy |
+| DGX（Linux） | Grok（Cursor CLI 的後繼）、Claude、agy、opencode、Hermes | 第一：Claude 呼叫 agy；第二：Grok 呼叫 opencode（模擬另一個環境） |
+| 另一個環境 | Grok（Cursor CLI 的後繼）、Claude、opencode 1.x 衍生版 | Grok 呼叫衍生版 |
 
 ## 延後
 

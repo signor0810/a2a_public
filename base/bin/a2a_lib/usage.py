@@ -202,7 +202,7 @@ MISSING = "token 用量讀不到："
 def missing(usage, attempts):
     """Attempts that did work but have no token counts, as warnings. (cursor never reports any.)"""
     out = []
-    never_worked = {x["n"] for x in attempts if x.get("outcome") in ("launch_failed", "needs_human")}
+    never_worked = {x["n"] for x in attempts if x.get("outcome") in ("launch_failed", "needs_human", "boot_failed")}
     for r in (usage or {}).get("attempts") or []:
         if r.get("status") == "unsupported" or r.get("n") in never_worked:
             continue

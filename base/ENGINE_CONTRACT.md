@@ -157,14 +157,20 @@ worker 只載入角色快照和 a2a 寫進 run 的設定。沒隔離成功時照
 agy（1.6.4）在 Herdr 報 `idle` 之後幾秒才能接收輸入，這段時間送出的話會消失，Herdr 卻短暫顯示 `working`。所以 agy 改看自己的 log（家目錄下 `.gemini/antigravity-cli/log/cli-*.log`，以 `workspaceDirs=[<run 資料夾>]` 認出是這次的）：
 
 1. 等 log 出現 `CLI ready for user input` 才送。
-2. 送出後等 `HandleUserInput`；20 秒內沒有：輸入框裡還有那句話就只按 Enter，否則重送一次；log 已經收到就不會再送。再等 20 秒仍沒有就是 `boot_failed`。
+2. 送出後等 `HandleUserInput`；20 秒內沒有：輸入框裡還有那句話就只按 Enter，不見了就重送；log 已經收到就不會再送。最多送兩次、每次最多補按兩次 Enter，每步等 20 秒；還是沒有就是 `boot_failed`。
 3. session id 取 log 的 `Created conversation <id>`。
 4. 找不到這次的 log（其他版本、其他路徑）：退回 Herdr 狀態，並在 `journal.md` 註明。
 
 opencode（v2、1.x）也會在 Herdr 報 `idle` 之後才畫好輸入框，電腦忙時第一句話會消失（v2.4.4 實測）。做法和 agy 相同，證據改成「這次 attempt 的對話裡有這句話」；只有對話存在不算，因為 v2 可能先建立對話。
 
-- 沒有證據時：畫面上還有那句話就只按 Enter，沒有才重送一次。
+- 畫面上出現輸入框才送（`agents.opencode.input_box`，預設 `┃`，v2 和 1.x 都有）。更早打進去的字只會印在 shell 畫面上，之後就消失。等 `launch_timeout_s` 仍沒看到就照送，並在 `journal.md` 註明；衍生版的輸入框長得不同時改這個設定。
 - 對話指令不能用的版本：連續幾次看到 Herdr 顯示 `working` 也算收到，避免重送。
+
+### 送出後沒有開始工作
+
+- 輸入框顯示 `[Pasted …]`（opencode、Claude 貼上文字時的樣子）等於那句話還在，只按 Enter，不再貼一次。
+- 門鈴：每 8 秒看一次，先補按兩次 Enter；那句話還在輸入框就再補兩次。仍沒開始就記為 `pending`，之後補送同一句時，還在輸入框就只按 Enter。
+- 畫面底部是編號選項而且已選了一項（例如 agy 的核准畫面，Herdr 會報 `idle`）：不送門鈴，也不按 Enter，留到 `pending`。
 
 ### Herdr 不肯送話時
 

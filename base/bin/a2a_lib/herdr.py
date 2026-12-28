@@ -15,6 +15,8 @@ from a2a_lib.store import CFG, LOGS, STATE, atomic_write_text, get_log_run, jour
 TRUST_DETECT = re.compile("|".join(map(re.escape, CFG["trust_dialog"]["detect"])), re.I)
 TRUST_ACCEPT = re.compile("|".join(map(re.escape, CFG["trust_dialog"]["accept"])), re.I)
 OPTION = re.compile(r"^\s*(❯|>)?\s*(\d+\.\s*)?(Yes|No)\b", re.I)
+PASTED = re.compile(r"\[Pasted\b[^\]]*\]")      # what opencode and Claude show in the input box instead of the text
+NUMBERED = re.compile(r"^[\s│┃|]*(❯|>)?\s*\d+\.\s+\S")
 RING_MIN_INTERVAL_S = 1.5
 TYPE_STATES = ("idle", "done", "working")       # not blocked (a dialog) and not unknown
 # Set in every worker pane: on Windows, Python there otherwise prints in the console code page and fails on Chinese.
@@ -145,6 +147,20 @@ def _on_screen(pane, text):
     return _squash(text)[:24] in _squash(screen(pane))
 
 
+def _in_box(pane, text):
+    """The text was typed but maybe not submitted: it, or the mark an agent shows for pasted text, is on the screen."""
+    shown = screen(pane)
+    bottom = [l for l in shown.splitlines() if l.strip()][-10:]
+    return _squash(text)[:24] in _squash(shown) or bool(PASTED.search("\n".join(bottom)))
+
+
+def question(pane):
+    """True when the bottom of the screen is a numbered choice with one line selected. Herdr calls agy's approval
+    question idle; text sent there, or an Enter, would answer it."""
+    rows = [NUMBERED.match(l) for l in [l for l in screen(pane).splitlines() if l.strip()][-15:]]
+    return any(a and b and (a.group(1) or b.group(1)) for a, b in zip(rows, rows[1:]))
+
+
 def _can_type(target, pane):
     """A known state and no question on the screen: Herdr can call Claude's trust question idle."""
     if agent_state(target) not in TYPE_STATES:
@@ -181,48 +197,71 @@ def send_prompt(target, text):
     return ok, "typed into the pane (Herdr answered agent_not_ready)" if ok else typed
 
 
-def prompt_confirmed(target, text, wait_s=8):
-    ok, res = send_prompt(target, text)
-    if not ok:
-        return ok, res
-    for _ in range(2):
+def _wait_working(target, pane, text, res, mine=lambda: True, wait_s=8):
+    """Wait until an idle agent started on `text`, pressing Enter when it does not: twice in any case, twice more
+    while the text still sits in the input box (busy computer). mine() turns false when someone else sent
+    something meanwhile; then Enter is theirs to press."""
+    for n in range(5):
         end = time.time() + wait_s
         while time.time() < end:
             if agent_state(target) in ("working", "blocked"):
                 return True, res
             time.sleep(1)
+        pane = pane or (agent_info(target) or {}).get("pane_id") or target
+        if not mine() or question(pane):    # a question: it started and now asks a person something, like blocked
+            return True, res
+        if n == 4 or (n >= 2 and not _in_box(pane, text)):
+            break
         herdr("agent", "send-keys", target, "enter")
     st = agent_state(target)
     return st in ("working", "blocked", "done"), f"agent did not start working (state={st})"
 
 
-def prompt_with_proof(target, pane, text, received, wait_s=20):
+def prompt_confirmed(target, text, wait_s=8):
+    ok, res = send_prompt(target, text)
+    if not ok:
+        return ok, res
+    return _wait_working(target, None, text, res, wait_s=wait_s)
+
+
+def prompt_with_proof(target, pane, text, received, wait_s=20, box=None):
     """Send `text` and wait until the agent itself shows it took it: received() -> (taken, session_id or None).
     Herdr's working/done is not proof (agy 1.6.4 drops a prompt typed before its input box exists, yet
-    Herdr flashes working). No proof after wait_s: press Enter if the text still sits in the input box,
-    otherwise send it once more. Never sends a second time once the agent has shown it took the first.
-    Returns (ok, message, session_id)."""
+    Herdr flashes working). No proof after wait_s: press Enter if the text sits in the input box, otherwise
+    send it again. At most two sends, each followed by at most two Enters.
+    box() says whether the agent has drawn its input box. Until then, text on the screen is only the terminal
+    echoing what was typed too early, so nothing is pressed or sent. Returns (ok, message, session_id)."""
     ok, res = send_prompt(target, text)
     if not ok:
         return False, res, None
-    retried = None
-    for attempt in range(2):
+    sends, pressed, did = 1, 0, []
+    for _ in range(6):          # (send, Enter, Enter) twice
         for _ in range(wait_s):
             taken, sid = received()
             if taken:
-                return True, (f"taken after {retried}" if retried else "taken"), sid
+                return True, (f"taken after {', '.join(did)}" if did else "taken"), sid
             time.sleep(1)
-        if attempt:
+        if box and not box():
+            continue
+        if question(pane):
+            did.append("a question came up on its screen")
             break
-        if _on_screen(pane, text):
-            retried = "pressing Enter again"
+        if _in_box(pane, text):
+            if pressed == 2:
+                break
+            pressed += 1
+            did.append("pressing Enter again")
             herdr("agent", "send-keys", target, "enter")
-        else:
-            retried = "sending it again"
+        elif sends < 2:
+            sends, pressed = 2, 0
+            did.append("sending it again")
             ok, res = send_prompt(target, text)
             if not ok:
                 return False, f"resend failed: {res}", None
-    return False, f"the agent did not take the first prompt (no sign of it in its own records after {retried})", None
+        else:
+            break
+    return False, ("the agent did not take the first prompt (no sign of it in its own records after "
+                   f"{', '.join(did) or 'waiting for its input box'})"), None
 
 
 def _resolve_pane_id(target):
@@ -239,23 +278,11 @@ def _safe_pane_name(pane_id):
     return re.sub(r"[^A-Za-z0-9._-]", "_", str(pane_id))
 
 
-def _confirm_after_ring(target, initial_res, last_file, sent_stamp, wait_s=8):
-    """Outside lock: verify an idle target started working; press Enter only if nobody else rang."""
-    for _ in range(2):
-        end = time.time() + wait_s
-        while time.time() < end:
-            if agent_state(target) in ("working", "blocked"):
-                return True, initial_res
-            time.sleep(1)
-        if last_file.exists():
-            try:
-                if last_file.read_text(encoding="utf-8").strip() != sent_stamp:
-                    return True, initial_res
-            except OSError:
-                pass
-        herdr("agent", "send-keys", target, "enter")
-    st = agent_state(target)
-    return st in ("working", "blocked", "done"), f"agent did not start working (state={st})"
+def _read(path):
+    try:
+        return path.read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
 
 
 def ring(target, text):
@@ -280,6 +307,7 @@ def _ring(target, text):
     ring_dir.mkdir(parents=True, exist_ok=True)
     ring_base = ring_dir / _safe_pane_name(pane_id)
     last_file = ring_dir / f"{_safe_pane_name(pane_id)}.last"
+    stuck = ring_dir / f"{_safe_pane_name(pane_id)}.stuck"      # a message sent there that never started the agent
 
     st = None
     ok = False
@@ -291,6 +319,8 @@ def _ring(target, text):
             return False, "target has no live agent"
         if st == "blocked":
             return False, "target is blocked on a dialog"
+        if question(pane_id):
+            return False, "a question is waiting on the target's screen"
         if last_file.exists():
             try:
                 last_ts = float(last_file.read_text(encoding="utf-8").strip())
@@ -299,7 +329,10 @@ def _ring(target, text):
                     time.sleep(wait)
             except (OSError, ValueError):
                 pass
-        ok, res = send_prompt(target, text)
+        if st != "working" and _in_box(pane_id, text) and _read(stuck) == text:
+            ok, res = herdr("agent", "send-keys", target, "enter")      # still in the input box: not a second copy
+        else:
+            ok, res = send_prompt(target, text)
         sent_stamp = repr(time.time())
         atomic_write_text(last_file, sent_stamp)
 
@@ -307,4 +340,9 @@ def _ring(target, text):
         return False, res
     if st == "working":
         return True, res
-    return _confirm_after_ring(target, res, last_file, sent_stamp)
+    ok, res = _wait_working(target, pane_id, text, res, mine=lambda: _read(last_file) in (sent_stamp, None))
+    if ok:
+        stuck.unlink(missing_ok=True)
+    else:
+        atomic_write_text(stuck, text)
+    return ok, res

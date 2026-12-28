@@ -62,6 +62,11 @@ PENDING_BACKOFF_S = 20
 PENDING_MAX_ATTEMPTS = 5
 
 
+def _undelivered(res):
+    return (f"{res}。訊息已存檔並排入補送：`a2a watch` 在跑就會自動補送；沒在跑就等 {PENDING_BACKOFF_S} 秒後執行 `a2a watch --once`。"
+            "不要重送同一則訊息。")
+
+
 def _deliver_after_lock(run, side, seq, text, target=None):
     """Ring receiver outside lock; if delivery fails, record pending under a short second lock."""
     if target is None:
@@ -662,7 +667,7 @@ def cmd_send(a):
     update_meta(run, _prepare_send)
     ring_text = f"[A2A] {a.type} from {info['caller_role'] or 'caller'}：請讀 {info['path'].as_posix()}"
     ok, res = _deliver_after_lock(run, "callee", info["seq"], ring_text, target=info["target"])
-    print(json.dumps({"seq": info["seq"], "file": info["path"].as_posix(), "delivered": ok, "note": None if ok else str(res)}, ensure_ascii=False))
+    print(json.dumps({"seq": info["seq"], "file": info["path"].as_posix(), "delivered": ok, "note": None if ok else _undelivered(res)}, ensure_ascii=False))
 
 
 def save_transcript(run, meta, suffix=""):
@@ -1094,7 +1099,7 @@ def cmd_reply(a):
             if pm["status"] == "waiting_child":
                 pm["status"] = "working"
         update_meta(info["parent_run"], _wake_parent)
-    print(json.dumps({"seq": info["rec"]["seq"], "file": info["path"].as_posix(), "status": info["status"], "delivered": ok, "note": None if ok else str(res)}, ensure_ascii=False))
+    print(json.dumps({"seq": info["rec"]["seq"], "file": info["path"].as_posix(), "status": info["status"], "delivered": ok, "note": None if ok else _undelivered(res)}, ensure_ascii=False))
 
 
 def cmd_note(a):

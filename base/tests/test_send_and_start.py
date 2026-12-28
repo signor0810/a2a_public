@@ -86,6 +86,109 @@ def test_nothing_is_typed_at_a_question_herdr_calls_idle(fx, screen):
     assert r.typed == [] and r.keys == []
 
 
+class PastedBox:
+    """opencode 2.6: a pasted sentence is shown as [Pasted ~1 lines]; Enter number `works` submits it."""
+
+    def __init__(self, fx, works):
+        self.fx, self.works, self.sent, self.enters = fx, works, 0, 0
+        self.ag = next(iter(fx.herdr.agents.values()))
+        self.ag["agent_status"], self.t = "idle", time.time()
+        fx.herdr.prompt_moves_to_working = False
+        self._handle, fx.herdr.handle = fx.herdr.handle, self.handle
+        time.time = self.clock
+
+    def clock(self):
+        self.t += 1
+        return self.t
+
+    def handle(self, args):
+        if args[:2] == ["agent", "prompt"]:
+            self.sent += 1
+            self.fx.herdr.screen_text = "  ┃  [Pasted ~1 lines]\n  ┃\n  ┃  Build auto · model"
+        if args[:2] == ["agent", "send-keys"]:
+            self.enters += 1
+            if self.enters >= self.works:
+                self.fx.herdr.screen_text, self.ag["agent_status"] = "  ┃", "working"
+        return self._handle(args)
+
+
+@pytest.fixture
+def real_time():
+    t = time.time
+    yield
+    time.time = t
+
+
+@pytest.mark.parametrize("works", [1, 4])
+def test_a_pasted_doorbell_gets_enter_until_it_is_submitted(fx, real_time, works):
+    with fx.activate() as a2a:
+        call(fx, a2a)
+        from a2a_lib import herdr
+        box = PastedBox(fx, works)
+        assert herdr.ring(box.ag["agent_name"], "[A2A] feedback, please read")[0]
+    assert (box.sent, box.enters) == (1, works)
+
+
+def test_a_pending_doorbell_still_in_the_box_is_not_pasted_again(fx, real_time):
+    with fx.activate() as a2a:
+        run, _ = call(fx, a2a)
+        box = PastedBox(fx, works=5)
+        task = fx.proj_dir / "f.md"
+        task.write_text("again", encoding="utf-8")
+        out = json.loads(fx.run_cli(a2a, ["send", str(run), "--type", "feedback", "--file", str(task)])[0])
+        assert out["delivered"] is False and "watch --once" in out["note"] and box.enters == 4
+        box.t += 30         # the first retry waits 20 s
+        fx.run_cli(a2a, ["watch", "--once"])
+        assert json.loads((run / "meta.json").read_text(encoding="utf-8"))["pending"] == []
+    assert (box.sent, box.enters) == (1, 5)
+
+
+AGY_ASKS = """Allow access to this file?
+> 1. Yes, allow access
+  2. Yes, and always allow non-workspace access
+  3. No, deny access
+
+  ↑/↓ Navigate
+esc to cancel"""
+
+
+def test_a_doorbell_does_not_answer_a_question_herdr_calls_idle(fx):
+    with fx.activate() as a2a:
+        call(fx, a2a)
+        from a2a_lib import herdr
+        ag = next(iter(fx.herdr.agents.values()))
+        ag["agent_status"] = "idle"
+        fx.herdr.prompt_moves_to_working = False
+        fx.herdr.screen_text = AGY_ASKS
+        fx.herdr.calls.clear()
+        ok, why = herdr.ring(ag["agent_name"], "[A2A] hello")
+        assert not ok and "question" in why
+        assert not any(c[:2] in (["agent", "prompt"], ["agent", "send-keys"]) for c in fx.herdr.calls)
+        fx.herdr.screen_text = "> 1. a plan the agent wrote\n" + "more text\n" * 20 + "> "
+        assert not herdr.question("p")
+
+
+def test_enter_is_not_pressed_at_a_question_that_comes_up_after_the_doorbell(fx, real_time):
+    with fx.activate() as a2a:
+        call(fx, a2a)
+        from a2a_lib import herdr
+        ag = next(iter(fx.herdr.agents.values()))
+        ag["agent_status"] = "idle"
+        fx.herdr.prompt_moves_to_working = False
+        handle = fx.herdr.handle
+
+        def asks(args):
+            if args[:2] == ["agent", "prompt"]:
+                fx.herdr.screen_text = AGY_ASKS
+            return handle(args)
+        fx.herdr.handle = asks
+        fx.herdr.calls.clear()
+        t = [time.time()]
+        time.time = lambda: t.__setitem__(0, t[0] + 1) or t[0]
+        assert herdr.ring(ag["agent_name"], "[A2A] hello")[0]
+        assert not any("send-keys" in c for c in fx.herdr.calls)
+
+
 def test_enter_is_not_pressed_when_the_text_never_shows(fx):
     with fx.activate() as a2a:
         r = Refusing(fx, lost=9)

@@ -10,6 +10,7 @@ import json
 import os
 import re
 import subprocess
+import time
 from datetime import datetime
 from pathlib import Path, PurePath
 
@@ -40,6 +41,7 @@ class OpenCodeAdapter(AgentAdapter):
     key = "opencode"
     DEFAULTS = {
         "command_bin": "opencode",
+        "input_box": "┃",       # on the screen once the input box is drawn; the same in v2 and 1.x
         "command": "{command_bin} --standalone -s {session_id} {perm_arg}",
         "default_model": "opencode/big-pickle",
         "perm_arg": {"ask": "", "auto": "--auto"},
@@ -202,8 +204,20 @@ class OpenCodeAdapter(AgentAdapter):
     def send_first_prompt(self, herdr_mod, target, pane, text, att, wait_s=8):
         """Herdr says idle before opencode has drawn its input box, and a prompt sent then is lost (v2.4.4 on a busy
         computer). Proof is the text in a session of this attempt; that a session exists is not (v2 makes it early).
-        When the session commands do not work, an agent that stays at work counts too, so nothing is sent twice."""
-        working = 0
+        When the session commands do not work, an agent that stays at work counts too, so nothing is sent twice.
+        Sent only once the input box is drawn; typed earlier, the text lands in the shell's terminal and is gone.
+        A program that never shows `input_box` gets the prompt after launch_timeout_s anyway."""
+        mark, working = self.cfg().get("input_box"), 0
+
+        def box():
+            return mark in herdr_mod.screen(pane)
+        if mark:
+            for _ in range(int(CFG.get("launch_timeout_s", 90))):
+                if box():
+                    break
+                time.sleep(1)
+            else:
+                mark = None
 
         def received():
             nonlocal working
@@ -213,7 +227,10 @@ class OpenCodeAdapter(AgentAdapter):
                 return True, held[0]
             working = working + 1 if herdr_mod.agent_state(target) == "working" else 0
             return working >= 5, None
-        return herdr_mod.prompt_with_proof(target, pane, text, received)
+        ok, res, sid = herdr_mod.prompt_with_proof(target, pane, text, received, box=box if mark else None)
+        if not mark and self.cfg().get("input_box"):
+            res = f"{res}; its input box was never seen (agents.opencode.input_box)"
+        return ok, res, sid
 
     def answer_problem(self, session_file):
         data = json_in(Path(session_file).read_text(encoding="utf-8", errors="replace"), is_export) or {"messages": []}
