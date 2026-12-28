@@ -301,6 +301,40 @@ def _team_remove(d):
         print(f"  ! {(d / 'a2a_tasks').as_posix()} 是你的任務檔，保留")
 
 
+def _old_team(f, text):
+    """The team file that `team init --force` replaces, as a mapping; {} when it cannot be read."""
+    try:
+        t = yaml.safe_load(text) or {}
+        if isinstance(t, dict) and isinstance(t.get("overrides") or {}, dict) and isinstance(t.get("roles") or [], list):
+            return t
+    except yaml.YAMLError:
+        pass
+    print(f"  ! 讀不懂原本的 {f.name}，覆寫和預算沒有帶過來")
+    return {}
+
+
+def _team_text(project, roles, old):
+    """a2a_team.yaml; everything but the project and the roles is taken over from `old`."""
+    def block(key):
+        return yaml.safe_dump({key: old[key]}, allow_unicode=True, sort_keys=False)
+    keep = "".join(block(k) for k in old if k not in ("project", "roles", "overrides", "budget") and old[k] is not None)
+    return (
+        f"# a2a 隊伍：這個專案（最上層與所有 worker）只能叫這些角色（a2a 從 cwd 往上找這個檔）\n"
+        f"project: {project}\n"
+        f"roles: [{', '.join(roles)}]\n"
+        f"# 只對這個專案生效的覆寫（不改角色包）。workspace 改了，這個專案的 trace 就和別的專案分開。\n"
+        + (block("overrides") if old.get("overrides") else "overrides: {}\n") +
+        f"#  runner: {{workspace: <絕對路徑>/{project}/runner_temp, agent: claude, model: sonnet}}\n"
+        f"# 改了 overrides 後跑 a2a team check --write-guide，A2A.md 的表格才會更新；改了 model 先跑 a2a doctor --role <角色>\n"
+        f"# 呼叫樹預算（不寫＝用 a2a.config.yaml 的 budget:；0＝不限制；時間只警告不停止）：\n"
+        + (block("budget") if old.get("budget") else "") +
+        f"# budget: {{max_children: 6, max_tree_runs: 15, max_tree_wall_s: 1h}}\n"
+        f"#   超過 3 天的長工作例：{{max_children: 20, max_tree_runs: 200, max_tree_wall_s: 4d}}\n"
+        f"#   樹已經在跑要放寬：a2a budget <run> --set max_tree_runs=300\n"
+        + keep
+    )
+
+
 def cmd_team(a):
     from a2a_lib.store import find_team
     if a.action == "remove":
@@ -315,28 +349,22 @@ def cmd_team(a):
         f = d / TEAM_FILE
         if f.exists() and not a.force:
             die(f"{f.as_posix()} already exists (edit it, or use --force)")
-        roles = [r.strip() for r in (a.roles or "").split(",") if r.strip()]
+        old_text = f.read_text(encoding="utf-8", errors="replace") if f.exists() else None
+        old = _old_team(f, old_text) if old_text is not None else {}
+        roles = [r.strip() for r in (a.roles or "").split(",") if r.strip()] or [str(r) for r in old.get("roles") or []]
         if not roles:
             die("give the team: --roles runner,researcher")
         if f.exists():
             _team_busy(f, "team init --force")
-        project = a.project or re.sub(r"[^A-Za-z0-9_.-]+", "-", d.name)
+        project = a.project or old.get("project") or re.sub(r"[^A-Za-z0-9_.-]+", "-", d.name)
         rec = project_files.load(d)
         if rec:                     # installed before: start again from the files as they were
             project_files.undo(d, rec)
-        team_text = (
-            f"# a2a 隊伍：這個專案（最上層與所有 worker）只能叫這些角色（a2a 從 cwd 往上找這個檔）\n"
-            f"project: {project}\n"
-            f"roles: [{', '.join(roles)}]\n"
-            f"# 只對這個專案生效的覆寫（不改角色包）。workspace 改了，這個專案的 trace 就和別的專案分開。\n"
-            f"overrides: {{}}\n"
-            f"#  runner: {{workspace: <絕對路徑>/{project}/runner_temp, agent: claude, model: sonnet}}\n"
-            f"# 改了 overrides 後跑 a2a team check --write-guide，A2A.md 的表格才會更新；改了 model 先跑 a2a doctor --role <角色>\n"
-            f"# 呼叫樹預算（不寫＝用 a2a.config.yaml 的 budget:；0＝不限制；時間只警告不停止）：\n"
-            f"# budget: {{max_children: 6, max_tree_runs: 15, max_tree_wall_s: 1h}}\n"
-            f"#   超過 3 天的長工作例：{{max_children: 20, max_tree_runs: 200, max_tree_wall_s: 4d}}\n"
-            f"#   樹已經在跑要放寬：a2a budget <run> --set max_tree_runs=300\n"
-        )
+        team_text = _team_text(project, roles, old)
+        if old_text is not None and old_text != team_text:
+            bak = f.with_name(f"{f.name}.bak-{datetime.now():%Y%m%d-%H%M%S}")
+            bak.write_text(old_text, encoding="utf-8")
+            print(f"  原本的隊伍檔另存為 {bak.name}（不要了就自己刪）")
         with project_files.recording(d):
             project_files.write_file(f, team_text)
     else:
@@ -522,6 +550,9 @@ def _doctor_agent(agent_key, cwd_mode_override=None):
     (snap_dir / "skills" / "doctor-ping" / "SKILL.md").write_text("---\nname: doctor-ping\ndescription: diag\n---\nOK\n", encoding="utf-8")
 
     cwd = run_dir if cwd_mode == "run" else ws_base
+    # a skill in the folder above the run, under a name of its own: an isolated worker must not see it
+    outside = f"a2a-outside-{secrets.token_hex(2)}" if cwd_mode == "run" else None
+    above = [ws_base / d / outside for d in caps["skills_dirs"]] if outside else []
     extra_env, not_isolated = adapter.isolation(cwd)
     dummy_mcp = {"doctor-dummy": {"command": "python", "args": ["-c", "import time; time.sleep(0.1)"]}} if caps["supports_mcp"] else {}
     ctx = adapter.prepare_workspace(cwd, snap_dir, dummy_mcp, {}, CFG.get("vars") or {}, "auto", model=None, env=extra_env)
@@ -582,7 +613,16 @@ def _doctor_agent(agent_key, cwd_mode_override=None):
     from a2a_lib.usage import missing, run_usage
     usage = run_usage(run_dir, {"attempts": [{**att, "session_file": session_file}]})
     no_answer = adapter.answer_problem(session_file) if sess_ok else None
-    overall = (startup == "ready") and bool(prompt_ok) and sess_ok and not no_answer
+    try:
+        for d in above:
+            d.mkdir(parents=True)
+            (d / "SKILL.md").write_text(f"---\nname: {outside}\ndescription: diag\n---\nOK\n", encoding="utf-8")
+        leak, no_skill, unchecked = adapter.check_worker(att, ctx.get("skills", []), outside)
+    finally:
+        for d in above:
+            shutil.rmtree(d, ignore_errors=True)
+    not_isolated = not_isolated or leak
+    overall = (startup == "ready") and bool(prompt_ok) and sess_ok and not no_answer and not leak and not no_skill
     out = {
         "agent": agent_key,
         "cwd_mode": cwd_mode,
@@ -591,6 +631,7 @@ def _doctor_agent(agent_key, cwd_mode_override=None):
         "env": extra_env,
         "cwd": cwd.as_posix(),
         "skills_synced": ctx.get("skills", []),
+        "skills_problem": no_skill,
         "startup": startup,
         "input_verified": None if startup != "ready" else not att.get("input_unverified"),
         "first_prompt": {"ok": prompt_ok, "result": prompt_res if isinstance(prompt_res, str) else None},
@@ -598,7 +639,7 @@ def _doctor_agent(agent_key, cwd_mode_override=None):
         "session_file": session_file,
         "session_collected": sess_ok,
         "usage": usage["total"],
-        "warnings": missing(usage, [att]),
+        "warnings": missing(usage, [att]) + ([unchecked] if unchecked else []),
         "model_error": no_answer,
         "toast": toast_res,
         "ok": overall,

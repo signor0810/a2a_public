@@ -368,6 +368,11 @@ class AgentAdapter:
         """doctor --agent: why the model gave no answer, or None (also when this agent's records cannot tell)."""
         return None
 
+    def check_worker(self, att, expected, outside):
+        """doctor --agent: (isolation problem, skill problem, note why neither could be checked), each text or None.
+        expected: skills the worker must have; outside: name of a skill in the folder above, which it must not have."""
+        return None, None, None
+
     # ---- token usage (a2a usage) ----
     def usage_source(self, att, run_dir):
         """Path of a transcript with token counts for this attempt, or None."""

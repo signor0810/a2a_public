@@ -27,6 +27,7 @@
 | `agent_home` | 給需要乾淨家目錄的 agent（OpenCode、agy）用，見第 4 節 | `~/a2a/agent_home` |
 | `agents.opencode.default_model` | OpenCode 的預設模型 | v2：adapter 的預設；1.x：你自己設定檔裡的 `model` |
 | `agents.opencode.format` | `v1`＝OpenCode 1.x 或它的衍生版 | `v2` |
+| `agents.opencode.isolate_env` | 衍生版改過名稱的隔離用環境變數，見第 4 節 | 無 |
 | `agents.<agent>.isolate` | `false`＝關掉隔離，見第 4 節 | `true` |
 | `role_vars.<role>.<name>` | 某個角色在這台電腦的路徑 | 角色 `role.yaml` 的 `vars` |
 
@@ -80,10 +81,18 @@ agents:
   opencode:
     format: v1
     command_bin: <執行檔名稱或路徑>
+    # isolate_env:       # 只有衍生版改了環境變數名稱時才加；名稱要查那個衍生版的文件
+    #   <停用專案設定的變數>: "1"          # 對應 OPENCODE_DISABLE_PROJECT_CONFIG
+    #   <停用外部 skill 的變數>: "1"       # 對應 OPENCODE_DISABLE_EXTERNAL_SKILLS
+    #   <停用 Claude Code 相容的變數>: "1" # 對應 OPENCODE_DISABLE_CLAUDE_CODE
+    #   <停用自動更新的變數>: "1"          # 對應 OPENCODE_DISABLE_AUTOUPDATE
+    #   <指定設定檔的變數>: "{run_config}" # 對應 OPENCODE_CONFIG；{run_config} 照抄
     # isolate: false     # 換了家目錄之後登入不見時才加；worker 會讀到你個人的設定
 ```
 
-設好先跑 `a2a doctor --agent opencode`：它會真的啟動、送一句話、匯出對話、讀用量。要看到 `ok: true`，而且 `warnings` 是空的；模型沒回答時會是 `ok: false`，原因在 `model_error` 和 `screen`。
+設好先跑 `a2a doctor --agent opencode`：它會真的啟動、送一句話、匯出對話、讀用量。要看到 `ok: true`，而且 `warnings` 是空的；模型沒回答時會是 `ok: false`，原因在 `model_error` 和 `screen`。它也會檢查隔離（`isolated`）和角色 skill 有沒有載入（`skills_problem`）。
+
+`warnings` 說沒辦法檢查隔離時，用暗號法：在角色工作區放一個 `AGENTS.md`，寫「暗號是 ABC」，派工問「你的規則裡有沒有暗號？」。要回答沒有。試完刪掉 `AGENTS.md`。
 
 注意：
 

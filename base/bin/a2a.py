@@ -207,7 +207,7 @@ def main():
     p.add_argument("--roles", help="init: comma-separated role names")
     p.add_argument("--project", help="init: project name (default: folder name)")
     p.add_argument("--dir", help="project folder (default: cwd / nearest parent with a2a_team.yaml)")
-    p.add_argument("--force", action="store_true", help="init: overwrite an existing team file")
+    p.add_argument("--force", action="store_true", help="init: write the project files again; roles (without --roles), overrides and budget are kept")
     p.add_argument("--write-guide", action="store_true", help="check: rewrite A2A.md and the /a2a command files for the top-level pane")
     p.set_defaults(fn=cmd_team)
 

@@ -229,7 +229,11 @@ hermes 啟動要十幾秒，但 Herdr 很早就報 `idle`：等 TUI 的狀態列
 | 禁止規則 | `permissions` 清單 | `permission` 對照表，最後符合的算數，所以禁止放最後 |
 | `edit` 比對的路徑 | 完整路徑 | **相對路徑**：從 git 根目錄算，不在 git 裡就從 `/` 算。三種寫法都列；只寫完整路徑擋不住 |
 | `--standalone` | 每個指令都要 | 沒有這個參數 |
-| skill | `skills` 清單 | `skills.paths`；不用 `OPENCODE_CONFIG_DIR`，因為 1.x 會在那裡替每個 run 執行 `npm install`，第一句話可能要等它（實測過一次 37 秒）。關掉隔離時避不掉 |
+| skill | `skills` 清單 | `skills.paths` 指到 `.opencode`（`skills/` 的上一層）：1.19.6 指到哪一層都會載入，有的衍生版只認上一層。不用 `OPENCODE_CONFIG_DIR`，因為 1.x 會在那裡替每個 run 執行 `npm install`，第一句話可能要等它（實測過一次 37 秒）。關掉隔離時避不掉 |
+
+**衍生版改了環境變數名稱**：隔離靠 `OPENCODE_*` 變數，衍生版可能不認。本機設定 `agents.opencode.isolate_env` 寫它認得的名稱，會**另外加上**，原本那組照樣給；值裡的 `{run_config}` 換成這個 run 的 `opencode.json`。
+
+**`doctor --agent opencode`（1.x）**會執行 `debug skill`，由程式自己列出載入的 skill：上層資料夾放的測試 skill 不能出現（出現就是 `isolated: false`），角色的 skill 都要在（少了寫在 `skills_problem`）。兩種都算 `ok: false`；沒有這個指令時只在 `warnings` 說明沒驗到。一般的 `a2a doctor` 不啟動 agent，它的 `isolated` 只代表設定已經準備好。
 
 **找對話編號**：用 `session list` 找資料夾相同、在這次 attempt 期間建立、而且不是子對話的。
 
@@ -273,6 +277,7 @@ hermes 啟動要十幾秒，但 Herdr 很早就報 `idle`：等 TUI 的狀態列
 `team init` 和 `team check --write-guide` 寫了什麼，記在 `<專案>/.a2a/project_files.json`：整個檔案記雜湊和原本的內容；加進 JSON 檔的設定逐項記，只記原本沒有的。
 
 - 重寫：先還原上次寫的，再寫新的，所以重複執行不會越加越多。
+- `team init --force`：角色（沒給 `--roles` 時）、專案名稱、`overrides`、`budget` 和其他欄位都帶過來，註解不會。內容有變時，原本的隊伍檔另存成 `a2a_team.yaml.bak-<時間>`，`team remove` 不會刪它。
 - `team remove`：只拿掉還和 a2a 寫的時候一樣的部分。原本就有的檔案還原成原本內容；之後被改過的檔案保留並列出來；`a2a_tasks/` 和 `notify` 的紀錄保留。JSON 檔會重新排版。
 - 這個專案還有沒結案的 run：`team remove`、`team init --force` 拒絕。`--write-guide` 不擋，它不動隊伍檔。
 - 5.7.0 以前裝的專案沒有紀錄：先跑一次 `team check --write-guide`。那之前就加進 `opencode.json`、`.cursor/cli.json` 的放行規則分不出是誰加的，會留著，要自己刪。

@@ -96,6 +96,8 @@
 | 交件通知附上結案指令 | ENGINE_CONTRACT §9 | 5.8.0 | E-29 |
 | 支援 Hermes | 呼叫者和 worker；每個 attempt 一個 profile（ENGINE_CONTRACT §7～§9、§13） | 5.9.0 | E-34 |
 | 只有 coach 能改角色包 | `call coach --var edit_role=<角色>`，一次一個（ENGINE_CONTRACT §6） | 5.10.0 | coach-3 |
+| opencode 衍生版的隔離和 skill | `agents.opencode.isolate_env`；skill 路徑指到上一層；`doctor --agent opencode` 真的檢查（ENGINE_CONTRACT §10） | 5.11.0 | 使用者回報 |
+| 重裝專案檔案保留設定 | `team init --force`（ENGINE_CONTRACT §12） | 5.11.0 | 使用者回報 |
 
 ## 怎麼測試
 

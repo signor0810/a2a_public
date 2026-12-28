@@ -74,6 +74,7 @@ class OpenCodeAdapter(AgentAdapter):
         "session": {
             "list": "{command_bin} session list --format json",
             "export": "{command_bin} export {session_id}",
+            "skills": "{command_bin} debug skill",      # what a worker would load, as JSON; for doctor --agent
         },
         "session_files": {},            # written by _write_session_files
     }
@@ -140,7 +141,30 @@ class OpenCodeAdapter(AgentAdapter):
             env["OPENCODE_CONFIG_PROJECT_DISABLE"] = "1"
         if cwd:
             env["OPENCODE_CONFIG"] = (Path(cwd) / "opencode.json").as_posix()
+        env.update(self._fork_env(cwd))
         return env, problem
+
+    def _fork_env(self, cwd):
+        """agents.opencode.isolate_env: a program built on opencode may have renamed the variables above."""
+        own = self.cfg().get("isolate_env") or {}
+        if not isinstance(own, dict):
+            die("agents.opencode.isolate_env 要寫成 {變數名稱: 值}")
+        return {str(k): fill(str(v), {"run_config": (Path(cwd) / "opencode.json").as_posix()}) for k, v in own.items()
+                if cwd or "{run_config}" not in str(v)}
+
+    def check_worker(self, att, expected, outside):
+        """1.x only: asks the program itself which skills a worker gets, see _doctor_agent."""
+        if not self.v1() or not self.cfg()["session"].get("skills"):
+            return None, None, None
+        text, problem = self._session_cmd("skills", att)
+        rows = None if problem else json_in(text, lambda v: isinstance(v, list) and all(isinstance(x, dict) for x in v))
+        if rows is None:
+            return None, None, ("沒辦法檢查 worker 載入了哪些 skill（隔離也沒驗到），"
+                                f"請自己照 MACHINE_SETUP 第 4 節的暗號法試一次：{problem or '輸出不是 JSON'}")
+        names = {r.get("name") for r in rows}
+        missing = sorted(set(expected) - names)
+        return ("worker 讀得到上層資料夾的 skill，隔離沒有生效。衍生版改了環境變數名稱時，設 agents.opencode.isolate_env"
+                if outside in names else None), (f"worker 沒有載入角色的 skill：{missing}" if missing else None), None
 
     def _format_mcp_servers(self, servers):
         conv = {}
@@ -163,7 +187,8 @@ class OpenCodeAdapter(AgentAdapter):
         conf = {"$schema": "https://opencode.ai/config.json", **({"model": sub["model"]} if sub["model"] else {}),
                 "permission": {**({"*": "allow"} if act == "allow" else {}), "edit": {"*": act}, "bash": {"*": act}}}
         if self._isolated:      # project discovery is off, so it does not look in .opencode by itself
-            conf["skills"] = {"paths": [f"{sub['ws']}/.opencode/skills"]}
+            # the folder above skills/: 1.19.6 searches any depth, a program built on it only looked for skills/ in here
+            conf["skills"] = {"paths": [f"{sub['ws']}/.opencode"]}
         (Path(cwd) / "opencode.json").write_text(json.dumps(conf, ensure_ascii=False, indent=2), encoding="utf-8")
 
     def prepare_workspace(self, cwd, role_snap, mcp, ro_assets, vars_cfg, perm, env=None, **kw):

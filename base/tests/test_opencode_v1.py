@@ -24,6 +24,16 @@ if "--standalone" in args:
     sys.exit("unknown option --standalone")
 if args[:2] == ["session", "list"]:
     print(json.dumps([{k: r[k] for k in ("id", "directory", "created")} for r in rows]))
+elif args == ["debug", "skill"]:
+    # like a program with renamed variables: only MYCODE_* counts
+    import os
+    here = pathlib.Path.cwd()
+    conf = os.environ.get("MYCODE_CONFIG")
+    paths = json.loads(pathlib.Path(conf).read_text(encoding="utf-8"))["skills"]["paths"] if conf else []
+    found = [p for d in paths for p in pathlib.Path(d).glob("skills/*/SKILL.md")]
+    if not os.environ.get("MYCODE_DISABLE_PROJECT_CONFIG"):
+        found += here.parent.glob(".opencode/skills/*/SKILL.md")
+    print(json.dumps([{"name": p.parent.name} for p in found]))
 elif args[:1] == ["export"]:
     r = next((r for r in rows if r["id"] == args[1]), None)
     if not r:
@@ -106,7 +116,7 @@ def test_config_uses_the_1x_format_and_denies_last(fx):
     assert "--standalone" not in att["command"] and " -s " not in att["command"]
     conf = json.loads((run / "opencode.json").read_text(encoding="utf-8"))
     assert "permissions" not in conf and "model" not in conf
-    assert conf["skills"] == {"paths": [(run / ".opencode" / "skills").as_posix()]}
+    assert conf["skills"] == {"paths": [(run / ".opencode").as_posix()]}
     assert "OPENCODE_CONFIG_DIR" not in att["env"]      # 1.x would install packages into it for every run
     edit, bash = conf["permission"]["edit"], conf["permission"]["bash"]
     role_md = fx.roles_root / "intern" / "ROLE.md"
@@ -364,3 +374,44 @@ def test_doctor_sees_that_the_model_did_not_answer(fx, messages, want):
         from a2a_lib.adapters import get_adapter
         got = get_adapter("opencode").answer_problem(f)
     assert got is None if want is None else want in got
+
+
+FORK_ENV = {"MYCODE_DISABLE_PROJECT_CONFIG": 1, "MYCODE_CONFIG": "{run_config}"}
+
+
+def fork(fx, env):
+    cfg = fx.root / "a2a.config.yaml"
+    c = yaml.safe_load(cfg.read_text(encoding="utf-8"))
+    c["agents"]["opencode"]["isolate_env"] = env
+    cfg.write_text(yaml.safe_dump(c), encoding="utf-8")
+
+
+def test_variables_of_a_fork_come_from_the_local_config(fx):
+    V1(fx)
+    fork(fx, FORK_ENV)
+    with fx.activate() as a2a:
+        no_herdr_ids(fx)
+        run = call(fx, a2a)
+    env = meta(run)["attempts"][0]["env"]
+    assert env["MYCODE_DISABLE_PROJECT_CONFIG"] == "1" and env["MYCODE_CONFIG"] == (run / "opencode.json").as_posix()
+    assert env["OPENCODE_DISABLE_PROJECT_CONFIG"] == "1"        # added, not replaced
+
+
+@pytest.mark.parametrize("env, isolated, skills_ok", [({}, False, False), (FORK_ENV, True, True),
+                                                      ({"MYCODE_DISABLE_PROJECT_CONFIG": "1"}, True, False)])
+def test_doctor_asks_the_program_what_it_loads(fx, env, isolated, skills_ok):
+    v1 = V1(fx)
+    fork(fx, env)
+    with fx.activate():
+        from a2a_lib.adapters import get_adapter
+        ad = get_adapter("opencode")
+        run = fx.ws_root / "x" / "run"
+        for d in (run / ".opencode/skills/mine", run.parent / ".opencode/skills/outside"):
+            d.mkdir(parents=True)
+            (d / "SKILL.md").write_text("x", encoding="utf-8")
+        e, _ = ad.isolation(run)
+        (run / "opencode.json").write_text(json.dumps({"skills": {"paths": [(run / ".opencode").as_posix()]}}), encoding="utf-8")
+        leak, missing, note = ad.check_worker({"cwd": run.as_posix(), "env": e}, ["mine"], "outside")
+        assert (leak is None, missing is None, note) == (isolated, skills_ok, None)
+        (v1.db.parent / "cli.py").write_text("raise SystemExit('no such command')", encoding="utf-8")
+        assert ad.check_worker({"cwd": run.as_posix(), "env": e}, ["mine"], "outside")[2]

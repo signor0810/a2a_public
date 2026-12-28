@@ -4,6 +4,7 @@ import shutil
 from pathlib import Path
 
 import pytest
+import yaml
 
 RETRO = """---
 card: 1
@@ -351,3 +352,30 @@ def test_the_open_package_reaches_the_agent(a2a, tmp_path, agent, file):
     text = (run / file).read_text(encoding="utf-8")
     assert "roles/reporter/assets" in text and "roles/reporter/ROLE.md" not in text and "roles/reporter/**" not in text
     assert "roles/intern/**" in text
+
+
+# ---------------------------------------------------------------- team init --force keeps what the person set
+def team(proj):
+    return yaml.safe_load((proj / "a2a_team.yaml").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("args, roles", [([], ["intern", "reporter"]), (["--roles", "intern"], ["intern"])])
+def test_installing_again_keeps_overrides_and_budget(a2a, proj, args, roles):
+    init(a2a, proj)
+    text = ("project: mine\nroles: [intern, reporter]\noverrides:\n  intern: {agent: agy, model: 模型}\n"
+            "budget: {max_children: 3}\nnote: x\n")
+    (proj / "a2a_team.yaml").write_text(text, encoding="utf-8")
+    p = a2a.run("team", "init", "--force", *args, "--dir", proj)
+    assert team(proj) == {**yaml.safe_load(text), "roles": roles}
+    baks = list(proj.glob("a2a_team.yaml.bak-*"))
+    assert [b.read_text(encoding="utf-8") for b in baks] == [text] and baks[0].name in p.stdout
+    before = (proj / "a2a_team.yaml").read_text(encoding="utf-8")
+    a2a.run("team", "init", "--force", "--dir", proj)       # nothing new to save
+    assert (proj / "a2a_team.yaml").read_text(encoding="utf-8") == before and len(list(proj.glob("*.bak-*"))) == 1
+
+
+def test_a_team_file_that_cannot_be_read_is_saved(a2a, proj):
+    init(a2a, proj)
+    (proj / "a2a_team.yaml").write_text("roles: [", encoding="utf-8")
+    p = a2a.run("team", "init", "--force", "--roles", "intern", "--dir", proj)
+    assert team(proj)["roles"] == ["intern"] and "讀不懂" in p.stdout and len(list(proj.glob("*.bak-*"))) == 1
