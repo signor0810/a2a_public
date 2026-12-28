@@ -44,6 +44,8 @@
           "command(regex:(?i).*<TMP>.roles.stock_data_collector.role/.yaml.*)",
           "command(regex:(?i).*<TMP>.roles.stock_data_collector.skills.*)",
           "command(regex:(?i).*<TMP>.roles.stock_data_collector.tools.*)",
+          "edit_file(<TMP>/base)",
+          "edit_file(<TMP>/base/**)",
           "edit_file(<TMP>/base/state/frozen)",
           "edit_file(<TMP>/base/state/frozen/**)",
           "edit_file(<TMP>/roles/intern/.git)",
@@ -106,6 +108,8 @@
           "edit_file(<TMP>/roles/stock_data_collector/skills/**)",
           "edit_file(<TMP>/roles/stock_data_collector/tools)",
           "edit_file(<TMP>/roles/stock_data_collector/tools/**)",
+          "write_file(<TMP>/base)",
+          "write_file(<TMP>/base/**)",
           "write_file(<TMP>/base/state/frozen)",
           "write_file(<TMP>/base/state/frozen/**)",
           "write_file(<TMP>/roles/intern/.git)",
@@ -275,6 +279,8 @@
           "Bash(*<TMP>/roles/stock_data_collector/role.yaml*)",
           "Bash(*<TMP>/roles/stock_data_collector/skills*)",
           "Bash(*<TMP>/roles/stock_data_collector/tools*)",
+          "Edit(/<TMP>/base)",
+          "Edit(/<TMP>/base/**)",
           "Edit(/<TMP>/base/state/frozen)",
           "Edit(/<TMP>/base/state/frozen/**)",
           "Edit(/<TMP>/roles/intern/.git)",
@@ -391,6 +397,8 @@
       "permissions": {
         "allow": [],
         "deny": [
+          "Write(<TMP>/base)",
+          "Write(<TMP>/base/**)",
           "Write(<TMP>/base/state/frozen)",
           "Write(<TMP>/base/state/frozen/**)",
           "Write(<TMP>/roles/intern/.git)",
@@ -503,6 +511,16 @@
       },
       "model": "opencode/big-pickle",
       "permissions": [
+        {
+          "action": "edit",
+          "effect": "deny",
+          "resource": "<TMP>/base"
+        },
+        {
+          "action": "edit",
+          "effect": "deny",
+          "resource": "<TMP>/base/**"
+        },
         {
           "action": "edit",
           "effect": "deny",

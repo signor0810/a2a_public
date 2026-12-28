@@ -1758,7 +1758,7 @@ a2a call &lt;role&gt; --file &lt;evals 裡的任務&gt;                       # 
 <tr><td><code>cards [ROLE] [--backfill [--since]] [--json]</code></td><td>你</td><td>還沒決定的 run 卡，跨所有工作區；<code>--backfill</code> 替舊 run 補卡</td></tr>
 <tr><td><code>decide ROLE RUN… --version N --decision adopted|rejected|regression|seen [--reason]</code></td><td>你</td><td>記下決定並把卡移出清單；run 不動</td></tr>
 <tr><td><code>unclosed [ROLE] [--hours N] [--json]</code></td><td>你、上層</td><td>做完、失敗或卡住但沒結案的 run；<code>watch</code> 超過 24 小時會提醒一次</td></tr>
-<tr><td><code>team init|check [--roles] [--project] [--dir] [--force] [--write-guide]</code></td><td>你</td><td>組隊、檢查、寫 <code>A2A.md</code> 與 <code>/a2a</code></td></tr>
+<tr><td><code>team init|check|remove [--roles] [--project] [--dir] [--force] [--write-guide]</code></td><td>你</td><td>組隊、檢查、寫 <code>A2A.md</code> 與 <code>/a2a</code>；<code>remove</code> 只拿掉 a2a 寫的部分，你加的設定會留著</td></tr>
 <tr><td><code>setup ROLE [--agent]</code></td><td>你</td><td>導入：建工作區、啟動 agent 一次</td></tr>
 <tr><td><code>doctor [--agent] [--cwd-mode] [--clean-ws [ROLE]] [--reindex]</code></td><td>你</td><td>診斷（§4.5、§32）</td></tr>
 <tr><td><code>doctor --role ROLE [--fallbacks] [--agent] [--model]</code></td><td>你、任何角色</td><td>用角色的 agent/model 送一句話：模型名稱、登入、額度（§16.8）</td></tr>

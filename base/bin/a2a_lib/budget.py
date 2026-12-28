@@ -17,13 +17,13 @@ import yaml
 
 from a2a_lib.store import CFG, ROOT, die, load_meta, now, role_pkg
 
-ENGINE_VERSION = "5.6.0"
+ENGINE_VERSION = "5.7.0"
 PROTOCOL_VERSION = 3
 
 # ---------------------------------------------------------------- budget
 # 0 = unlimited. Wall clock is a WARNING only (never stops a run), so multi-day work is safe.
 BUDGET_DEFAULTS = {"max_children": 6, "max_tree_runs": 15, "max_tree_wall_s": 3600}
-BUDGET_KEYS = tuple(BUDGET_DEFAULTS)
+BUDGET_KEYS = (*BUDGET_DEFAULTS, "max_depth")      # max_depth: only when a tree is to be flatter than the global limit
 _UNITS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
 
 
@@ -56,6 +56,9 @@ def _apply(dst, src, where):
             dst[k] = parse_budget_value(k, v)
         except ValueError as e:
             die(f"budget in {where}: {e}", 2)
+        top = CFG.get("max_depth", 3)
+        if k == "max_depth" and not 1 <= dst[k] <= top:
+            die(f"budget in {where}: max_depth must be 1 to {top} (the limit of this computer), not {v}", 2)
 
 
 def parse_budget_args(items):
@@ -101,11 +104,19 @@ def tree_runs(root):
     return out
 
 
+def max_depth(parent=None):
+    """How deep the call chain may go: the global limit, or less when the tree of `parent` was opened that way."""
+    top = CFG.get("max_depth", 3)
+    b = (tree_root(parent)[1].get("budget") or {}) if parent else {}
+    return min(top, b.get("max_depth") or top)
+
+
 def fmt_budget(b):
     w = b.get("max_tree_wall_s", 0)
     wall = "unlimited" if not w else (f"{w // 86400}d{(w % 86400) // 3600}h" if w >= 86400 else f"{w // 3600}h{(w % 3600) // 60}m")
     lim = lambda n: "unlimited" if not n else n  # noqa: E731
-    return f"max_children={lim(b.get('max_children'))} max_tree_runs={lim(b.get('max_tree_runs'))} max_tree_wall={wall}"
+    return f"max_children={lim(b.get('max_children'))} max_tree_runs={lim(b.get('max_tree_runs'))} max_tree_wall={wall}" + (
+        f" max_depth={b['max_depth']}" if b.get("max_depth") else "")
 
 
 def check_call_budget(parent):

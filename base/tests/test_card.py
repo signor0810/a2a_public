@@ -63,7 +63,7 @@ def test_complete_header(a2a):
               "evidence": "work/compare.md: 3 of 3 cases right"}
     assert card == {
         "card_version": 2, "role": "intern", "path": run.as_posix(), **record,
-        "files": ["task.md", "result.md", "retro.md", "journal.md", "skills_draft/foo/SKILL.md"], "card": worker,
+        "files": ["task.md", "result.md", "retro.md", "journal.md", "progress.md", "todo.md", "skills_draft/foo/SKILL.md"], "card": worker,
     }
     assert json.loads((a2a.ws / "_cards" / f"{run.name}.json").read_text(encoding="utf-8")) == card
     # still there after `a2a prune` deletes the run folder

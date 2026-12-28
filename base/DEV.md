@@ -33,6 +33,7 @@
 | `bin/a2a_lib/evolve.py` | `new-role` |
 | `bin/a2a_lib/frozen.py` | 開 run 時凍結角色：存放、檢查、清理 |
 | `bin/a2a_lib/card.py` | run 卡、待決定區、`cards／decide／unclosed` |
+| `bin/a2a_lib/project_files.py` | 記下寫進專案的檔案、還原、移除 |
 | `bin/a2a_lib/budget.py` | 預算、派工前預檢、版本、`verify`、`save-eval` |
 | `bin/a2a_lib/herdr.py` | 唯一呼叫 `herdr` 的地方；門鈴、信任對話框 |
 | `bin/a2a_lib/usage.py` | transcript 的 token 解析 |
@@ -85,6 +86,11 @@
 | 候選版試跑 | `call --candidate <角色複本>`（ENGINE_CONTRACT §5） | 5.6.0 | E-19 |
 | 列出沒結案的 run | `unclosed [角色] [--hours N]` | 5.6.0 | E-20 |
 | 太久沒結案提醒一次 | `watch`，本機設定 `watch.unclosed_alert_h`（ENGINE_CONTRACT §3） | 5.6.0 | E-21 |
+| 開樹時收緊深度 | `--budget max_depth=N`（ENGINE_CONTRACT §4） | 5.7.0 | E-22 |
+| worker 不能編輯引擎資料夾 | 只擋編輯工具（ENGINE_CONTRACT §6） | 5.7.0 | E-23 |
+| 驗證草稿、進度、待辦 | 開 run 時建好，結案時掃描，只警告（`BASE_AGENT.md` §6、ENGINE_CONTRACT §11） | 5.7.0 | E-24 |
+| 專案檔案可以重裝、移除 | `team remove`（ENGINE_CONTRACT §12） | 5.7.0 | E-25 |
+| 實測過的組合 | ENGINE_CONTRACT §13；測了新的組合就更新 | 5.7.0 | E-26 |
 
 ## 怎麼測試
 

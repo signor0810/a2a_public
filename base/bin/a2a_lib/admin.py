@@ -16,12 +16,13 @@ from pathlib import Path
 import yaml
 
 from a2a_lib import herdr as herdr_mod
+from a2a_lib import project_files
 from a2a_lib.adapters import all_adapters, get_adapter
 from a2a_lib.budget import requires_problem
 from a2a_lib.herdr import PANE_ENV, agent_info, agent_state, herdr, live_panes, screen
 from a2a_lib.store import (
-    ASSETS_DIR, CFG, candidate_ws, LOCAL_CONFIG, LOCAL_KEYS, REGISTRY, ROOT, SNAPSHOT_SKIP_TOP, TEAM_FILE, die, find_team, git, in_work_tree, is_foreign_path,
-    is_missing_path_var, load_team,
+    ASSETS_DIR, CFG, GUIDE_STAMP, active_run_paths, candidate_ws, LOCAL_CONFIG, LOCAL_KEYS, REGISTRY, ROOT, SNAPSHOT_SKIP_TOP, TEAM_FILE, die, find_team, git, in_work_tree, is_foreign_path,
+    is_missing_path_var, load_meta, load_team,
     master_tool, now, pkg_state, read_jsonl, register_role, registry, reindex_active_runs, resolve_role_vars, role_assets,
     role_cfg, role_mcp, role_model, role_pkg, role_ws, roles_root, scan_ancestors, session_vars,
 )
@@ -199,7 +200,7 @@ def role_pkg_path(r):
 
 def write_master_guide(proj_dir, t, rows):
     tool = master_tool()
-    from a2a_lib.store import GUIDE_STAMP, guide_source_hash
+    from a2a_lib.store import guide_source_hash
     lines = [
         f"{GUIDE_STAMP}{guide_source_hash(proj_dir / TEAM_FILE)} -->",
         f"# A2A 隊伍 — {t.get('project')}",
@@ -226,7 +227,9 @@ def write_master_guide(proj_dir, t, rows):
         "- 使用者打 `/a2a <角色> <要做的事>`：照 `.claude/commands/a2a.md`（Cursor、OpenCode 在 `.cursor/`、`.opencode/` 下的同名檔；agy 是 skill `.agents/skills/a2a/SKILL.md`）整理成任務檔再派工，不要自己做。",
         "",
     ]
-    (proj_dir / "A2A.md").write_text("\n".join(lines), encoding="utf-8")
+    f = proj_dir / "A2A.md"
+    ours = f.is_file() and f.read_text(encoding="utf-8", errors="replace").startswith(GUIDE_STAMP)
+    project_files.write_file(f, "\n".join(lines), ours=ours)
 
 
 def write_slash_commands(proj_dir, t, rows):
@@ -265,8 +268,48 @@ def write_slash_commands(proj_dir, t, rows):
     return out
 
 
+def _team_busy(f, what):
+    """Refuse while a run that belongs to this project is open: it reads the team file."""
+    open_runs = []
+    for r in active_run_paths():
+        try:
+            m = load_meta(r)
+        except (OSError, ValueError, SystemExit):
+            continue
+        if m.get("status") != "closed" and m.get("team") and Path(m["team"]).resolve() == f.resolve():
+            open_runs.append(m["run_id"])
+    if open_runs:
+        die(f"{what}: this project still has open runs, close them first: {open_runs}", 2)
+
+
+def _team_remove(d):
+    """Take out what `a2a team` wrote into the project, and nothing else."""
+    f, rec = d / TEAM_FILE, project_files.load(d)
+    if rec is None:
+        die(f"no record of what a2a wrote in {d.as_posix()}"
+            + (" (installed before 5.7.0). Run `a2a team check --write-guide` once to make one, then remove" if f.exists() else ""), 2)
+    _team_busy(f, "team remove")
+    done, notes = project_files.undo(d, rec)
+    project_files.forget(d)
+    for x in done:
+        print(f"  已移除 a2a 的部分：{x}")
+    for n in notes:
+        print(f"  ! {n}")
+    if (d / ".a2a").is_dir():
+        print(f"  ! {(d / '.a2a').as_posix()} 裡還有 notify 的紀錄，保留")
+    if (d / "a2a_tasks").is_dir():
+        print(f"  ! {(d / 'a2a_tasks').as_posix()} 是你的任務檔，保留")
+
+
 def cmd_team(a):
     from a2a_lib.store import find_team
+    if a.action == "remove":
+        if a.dir:
+            _team_remove(Path(a.dir).resolve())
+        else:
+            f = find_team()
+            _team_remove(f.parent if f else Path.cwd())
+        return
     if a.action == "init":
         d = Path(a.dir or Path.cwd()).resolve()
         f = d / TEAM_FILE
@@ -275,8 +318,13 @@ def cmd_team(a):
         roles = [r.strip() for r in (a.roles or "").split(",") if r.strip()]
         if not roles:
             die("give the team: --roles runner,researcher")
+        if f.exists():
+            _team_busy(f, "team init --force")
         project = a.project or re.sub(r"[^A-Za-z0-9_.-]+", "-", d.name)
-        f.write_text(
+        rec = project_files.load(d)
+        if rec:                     # installed before: start again from the files as they were
+            project_files.undo(d, rec)
+        team_text = (
             f"# a2a 隊伍：這個專案（最上層與所有 worker）只能叫這些角色（a2a 從 cwd 往上找這個檔）\n"
             f"project: {project}\n"
             f"roles: [{', '.join(roles)}]\n"
@@ -287,9 +335,10 @@ def cmd_team(a):
             f"# 呼叫樹預算（不寫＝用 a2a.config.yaml 的 budget:；0＝不限制；時間只警告不停止）：\n"
             f"# budget: {{max_children: 6, max_tree_runs: 15, max_tree_wall_s: 1h}}\n"
             f"#   超過 3 天的長工作例：{{max_children: 20, max_tree_runs: 200, max_tree_wall_s: 4d}}\n"
-            f"#   樹已經在跑要放寬：a2a budget <run> --set max_tree_runs=300\n",
-            encoding="utf-8",
+            f"#   樹已經在跑要放寬：a2a budget <run> --set max_tree_runs=300\n"
         )
+        with project_files.recording(d):
+            project_files.write_file(f, team_text)
     else:
         f = Path(a.dir).resolve() / TEAM_FILE if a.dir else find_team()
         if not f or not f.exists():
@@ -317,9 +366,15 @@ def cmd_team(a):
     for w in warns:
         print(f"  ! {w}")
     if a.action == "init" or a.write_guide:
-        write_master_guide(f.parent, t, rows)
+        proj, rec = f.parent, project_files.load(f.parent) or {}
+        kept = {k: v for k, v in (rec.get("files") or {}).items() if k == TEAM_FILE}      # init wrote it, not this step
+        if a.action != "init" and rec:
+            project_files.undo(proj, rec, skip=(TEAM_FILE,))
+        with project_files.recording(proj, {"files": kept, "dirs": list(rec.get("dirs") or [])}):
+            write_master_guide(proj, t, rows)
+            slash = write_slash_commands(proj, t, rows)
         print(f"  最上層說明已寫到 {(f.parent / 'A2A.md').as_posix()}（在專案的 CLAUDE.md / AGENTS.md 引用它）")
-        for p in write_slash_commands(f.parent, t, rows):
+        for p in slash:
             print(f"  /a2a：{p}")
     if problems:
         import sys

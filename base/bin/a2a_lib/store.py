@@ -862,20 +862,6 @@ def master_tool():
     return (CFG.get("master_tool") or TOOL).strip()
 
 
-def merge_json(f, path, items):
-    data = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
-    node = data
-    for k in path[:-1]:
-        node = node.setdefault(k, {})
-    if isinstance(items, dict):
-        node.setdefault(path[-1], {}).update(items)
-    else:
-        lst = node.setdefault(path[-1], [])
-        lst += [i for i in items if i not in lst]
-    f.parent.mkdir(parents=True, exist_ok=True)
-    atomic_write_text(f, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
-
-
 def session_vars(ws, session_id):
     native = str(ws)
     return {

@@ -60,7 +60,7 @@ def main():
     p.add_argument("--var", action="append", default=[], metavar="NAME=VALUE", help="override a declared role var (repeatable)")
     p.add_argument("--no-launch", action="store_true")
     p.add_argument("--budget", action="append", default=[], metavar="KEY=VALUE",
-                   help="root only: max_children / max_tree_runs / max_tree_wall_s (e.g. 3d); 0 = unlimited")
+                   help="root only: max_children / max_tree_runs / max_tree_wall_s (e.g. 3d), 0 = unlimited; max_depth (at most the global one)")
     p.set_defaults(fn=cmd_call)
 
     p = sub.add_parser("send", help="caller -> callee: task / answer / feedback")
@@ -202,7 +202,8 @@ def main():
     p.set_defaults(fn=cmd_install_role)
 
     p = sub.add_parser("team", help="project team: init a2a_team.yaml in a project folder, or check it")
-    p.add_argument("action", nargs="?", choices=["init", "check"], default="check")
+    p.add_argument("action", nargs="?", choices=["init", "check", "remove"], default="check",
+                   help="remove: take out what a2a wrote into the project, keep everything else")
     p.add_argument("--roles", help="init: comma-separated role names")
     p.add_argument("--project", help="init: project name (default: folder name)")
     p.add_argument("--dir", help="project folder (default: cwd / nearest parent with a2a_team.yaml)")

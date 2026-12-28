@@ -18,6 +18,7 @@
 | `skills_draft/` | worker | 提案中的 skill |
 | `role/` | a2a | 角色快照（§5） |
 | `card.json` | a2a（結案時） | run 卡（§11） |
+| `validation_draft/`、`progress.md`、`todo.md` | 開 run 時由 a2a 建好，worker 寫 | 驗證草稿、進度、待辦；結案時掃描（§11） |
 | `.a2a/` | a2a | 各 agent 的設定與 MCP 檔 |
 | `.claude/`、`.agents/`、`.cursor/`、`.opencode/`、`opencode.json` | a2a | 依 agent 放的 skill 與設定 |
 | `herdr.log`、`transcript*.txt`、`sessions/` | a2a | pane 紀錄、session transcript |
@@ -83,7 +84,7 @@
 | vars（mapping） | `--var` > 設定檔 `role_vars.<角色>` > `role.yaml` 預設 |
 | vars（清單） | `--var` > `role_vars.<角色>` > 設定檔 `vars` |
 | 預算 | `--budget` > team `budget:` > 設定檔 `budget:` > 內建（6／15／1h）；0＝不限；時間上限只警告 |
-| 呼叫深度 | 只有設定檔 `max_depth`（預設 3） |
+| 呼叫深度 | 設定檔 `max_depth`（預設 3）；`--budget`、team `budget:` 可以用 `max_depth` 收緊整棵樹，1 到設定檔的值，超出就拒絕開樹 |
 
 `mcp.json` 的 `{名稱}` 只用設定檔頂層 `vars` 填。
 
@@ -123,6 +124,7 @@
 
 - deny 規則：所有角色包禁寫；`assets/` 只有宣告 `write: true` 的可寫。
 - 角色包在 run 執行中可以改、可以 commit：run 用開 run 時凍結的那份（§5），不受影響，引擎也不還原任何修改。
+- 引擎資料夾（`base/`）禁止用編輯工具寫（`engine_deny_paths`）；shell 不擋，因為 worker 要從那裡執行 a2a。工作區放在 `base/` 裡時，那個 run、它的工作區和 `workspace_fallback` 除外，其餘逐項禁寫；這時 `base/` 最上層新增的檔案擋不到。
 - 唯讀資產用指紋監看，改了只能警報。用到同一份資產的每個 run 都會通知自己的呼叫者。
 
 ## 7. 隔離：worker 看得到什麼
@@ -236,8 +238,36 @@ opencode（v2、1.x）也會在 Herdr 報 `idle` 之後才畫好輸入框，電�
 | `candidate` | 只有候選版試跑有；這種卡不進 `_cards/` |
 
 - `_index.jsonl` 的結案那行＝結案紀錄、`attempts`、`verify`、`card`。5.6.0 以前是 `worker`，沒有 `card`、`drafts`、`verify`、`autonomous_decisions`。
+- 結案時的掃描只產生 `warnings`：小卡和 `skills_draft/`、`validation_draft/` 對不上；`validation_draft/<name>/TEST.md` 不存在或是空的；`todo.md` 還有沒勾的。5.7.0 以前的 run 沒有這些檔，不會警告。
 - `autonomous_decisions` 數 `journal.md` 裡有 `[自主決定]` 的行。
 - 舊格式讀得懂：`retro.md` 的五欄（`new`、`new_skills`、`new_checks`…）和 `card_version: 1` 的卡都會換成上面的欄位，沒有的是 `null`。
 - `a2a cards [角色]`：列出等決定的卡，會看每個角色的工作區和 `runs.jsonl` 記過的工作區。`--backfill`：替已結案、沒有決定、也沒有待決定卡的 run 補卡。
 - `a2a decide <角色> <run>… --version N --decision adopted|rejected|regression|seen [--reason …]`：先在 `_index.jsonl` 加一行 `decision`（整張卡、決定、理由、版本、角色 commit），再移除 `_cards/` 的那份；run 不動。沒結案、候選版、別的角色、找不到的 run 會跳過並警告；一個都沒成功回錯誤碼 1。同一個 run 再記一次會警告，以後面的為準。
 - `prune` 不刪卡還在等決定的 run。
+
+## 12. 專案裡的檔案（`project_files.py`）
+
+`team init` 和 `team check --write-guide` 寫了什麼，記在 `<專案>/.a2a/project_files.json`：整個檔案記雜湊和原本的內容；加進 JSON 檔的設定逐項記，只記原本沒有的。
+
+- 重寫：先還原上次寫的，再寫新的，所以重複執行不會越加越多。
+- `team remove`：只拿掉還和 a2a 寫的時候一樣的部分。原本就有的檔案還原成原本內容；之後被改過的檔案保留並列出來；`a2a_tasks/` 和 `notify` 的紀錄保留。JSON 檔會重新排版。
+- 這個專案還有沒結案的 run：`team remove`、`team init --force` 拒絕。`--write-guide` 不擋，它不動隊伍檔。
+- 5.7.0 以前裝的專案沒有紀錄：先跑一次 `team check --write-guide`。那之前就加進 `opencode.json`、`.cursor/cli.json` 的放行規則分不出是誰加的，會留著，要自己刪。
+
+## 13. 實測過的組合
+
+只記真的跑過的；自動測試不算。「整段」＝派工 → 交件通知 → 退回 → 再交件 → 結案。沒寫到的就是沒測過。版本是當時的版本，更新後要重測。
+
+| agent | 當呼叫者 | 當 worker |
+|---|---|---|
+| Claude | Windows、DGX：整段（worker 是 Claude、agy；DGX 另有 opencode） | Windows、DGX：整段；DGX（2.1.353）：改引擎檔被拒 |
+| agy | Windows（1.6.4）：整段（worker 是 Claude、agy）；DGX（1.6.4）：worker 是 opencode，整段走完，但有一次要人按 Enter（之後已修，沒有重測），a2a 指令每種要核准一次（E-36） | Windows、DGX（1.6.4）：整段；DGX：改引擎檔被拒；用 `retry` 接手 Claude 做到一半的工作 |
+| opencode v2 | DGX（2.4.4）：整段（worker 是 Claude） | DGX（2.4.4）：整段，呼叫者是 Claude、agy、Grok、舊版 Cursor；DGX（2.6.7）：交件一次、改引擎檔被拒 |
+| opencode 1.x | 沒測過 | DGX（公開的 1.19.6，獨立 HOME）：呼叫者是 Claude，整段；改角色檔被拒。衍生版沒測過 |
+| Cursor（舊版 CLI） | DGX（2026.12.23）：整段（worker 是 opencode，第一次開機失敗，自己 `retry` 成功）；Windows：整段（worker 是 Claude、agy） | 只測過工作區有殘留設定時會被擋 |
+| Grok | DGX（2.0.25）：整段（worker 是 opencode） | 轉接層還沒進 `main`（E-35） |
+| Hermes | 沒測過（E-34） | 沒測過 |
+
+- 電腦很忙時：DGX 測過開 20 次 opencode 和送 4 次退回，都送到。Windows 沒測。
+- `retry`：真的 worker 上只有上面兩次（Cursor 呼叫 opencode、Claude 換成 agy）；其餘只有自動測試。
+- 角色的 MCP server：這張表沒有涵蓋。

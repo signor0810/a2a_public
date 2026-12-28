@@ -4,7 +4,8 @@ import subprocess
 from pathlib import Path
 
 from a2a_lib.adapters import AgentAdapter
-from a2a_lib.store import fill, merge_json
+from a2a_lib.project_files import add_json
+from a2a_lib.store import fill
 
 
 class CursorAdapter(AgentAdapter):
@@ -85,7 +86,7 @@ class CursorAdapter(AgentAdapter):
             )
         else:
             cli_json = Path(proj_dir) / ".cursor" / "cli.json"
-            merge_json(cli_json, ["permissions", "allow"], [f"Shell({Path(base).name})"])
-            merge_json(cli_json, ["permissions", "deny"], [])
+            add_json(cli_json, ["permissions", "allow"], [f"Shell({Path(base).name})"])
+            add_json(cli_json, ["permissions", "deny"], [])
             out.append(f"{cli_json.as_posix()}（allow Shell({Path(base).name})）")
         return out

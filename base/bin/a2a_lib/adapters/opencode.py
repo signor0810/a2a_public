@@ -16,7 +16,8 @@ from pathlib import Path, PurePath
 
 from a2a_lib.adapters import AgentAdapter, pkg_deny_paths
 from a2a_lib.frozen import tmp_dir
-from a2a_lib.store import CFG, atomic_write_text, die, fill, merge_json, session_vars
+from a2a_lib.project_files import add_json
+from a2a_lib.store import CFG, atomic_write_text, die, fill, session_vars
 from a2a_lib.usage import is_export, json_in
 
 # Taken over from the person's own config: which models exist and how to reach them. Nothing else.
@@ -193,7 +194,7 @@ class OpenCodeAdapter(AgentAdapter):
         if not self.v1():
             return super()._apply_pkg_deny(cwd, assets)
         writable = [a["path"] for a in (assets or {}).values() if a.get("write") and not a.get("unresolved")]
-        self._deny_v1(cwd, *pkg_deny_paths(writable))
+        self._deny_v1(cwd, *pkg_deny_paths(writable, cwd))
 
     def prepare_session(self, cwd):
         sc = self.cfg().get("session") or {}
@@ -343,8 +344,8 @@ class OpenCodeAdapter(AgentAdapter):
                 out.append(written)
         oc_json = Path(proj_dir) / "opencode.json"
         if self.v1():
-            merge_json(oc_json, ["permission", "bash"], {f"{tool} *": "allow"})
+            add_json(oc_json, ["permission", "bash"], {f"{tool} *": "allow"})
         else:
-            merge_json(oc_json, ["permissions"], [{"action": "shell", "resource": f"{tool} *", "effect": "allow"}])
+            add_json(oc_json, ["permissions"], [{"action": "shell", "resource": f"{tool} *", "effect": "allow"}])
         out.append(f"{oc_json.as_posix()}（shell 放行 `{tool} *`）")
         return out

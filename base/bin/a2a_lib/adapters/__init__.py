@@ -7,7 +7,8 @@ import subprocess
 from pathlib import Path
 
 from a2a_lib.frozen import FROZEN, candidate_dirs
-from a2a_lib.store import ASSETS_DIR, CFG, die, fill, merge_json, registry, role_pkg, roles_root, session_vars
+from a2a_lib import project_files
+from a2a_lib.store import ASSETS_DIR, CFG, ROOT, die, fill, registry, role_pkg, roles_root, session_vars
 
 
 def outside_role_pkgs():
@@ -36,7 +37,23 @@ def _role_pkg_dirs():
     return sorted(p for p in pkgs if p.is_dir())
 
 
-def pkg_deny_paths(writable=()):
+def engine_deny_paths(keep=()):
+    """The engine folder, for the edit tools only: a worker runs a2a from there, but must not change it.
+    Folders in `keep` stay writable even when they are inside (a workspace may be); then the rules name everything
+    around them. A workspace that holds the engine folder does not open it."""
+    root = ROOT.resolve()
+    keep = [k for k in (Path(k).resolve() for k in keep) if root in k.parents]
+
+    def around(p):
+        if any(k == p or k in p.parents for k in keep):
+            return []
+        if not any(p in k.parents for k in keep):
+            return [p]
+        return [x for c in sorted(p.iterdir()) for x in around(c)] if p.is_dir() else [p]
+    return around(root)
+
+
+def pkg_deny_paths(writable=(), cwd=None):
     """What a worker may not touch in role packages, as concrete paths (2026-12-13).
 
     Write rules: every top-level entry of every package except assets/, plus each entry inside assets/
@@ -59,7 +76,10 @@ def pkg_deny_paths(writable=()):
                     continue
                 write.append(a)
     FROZEN.mkdir(parents=True, exist_ok=True)   # the roles that running runs started from
-    return write + [FROZEN], shell + [FROZEN]
+    # where runs live: this worker's own run and workspace, and the folder that holds all workspaces
+    runs = [CFG["workspace_fallback"], *((cwd, Path(cwd).parent) if cwd else ())]
+    engine = engine_deny_paths([*wr, *(Path(str(r)).expanduser() for r in runs)])
+    return write + [FROZEN, *engine], shell + [FROZEN]
 
 
 def _deny_subs(p):
@@ -255,7 +275,7 @@ class AgentAdapter:
         if not spec:
             return
         writable = [a["path"] for a in (assets or {}).values() if a.get("write") and not a.get("unresolved")]
-        write, shell = pkg_deny_paths(writable)
+        write, shell = pkg_deny_paths(writable, cwd)
         items = []
         for p in write:
             for tmpl in spec.get("write_items") or []:
@@ -378,12 +398,12 @@ class AgentAdapter:
         return None
 
     def _write_slash_file(self, proj_dir, rel, body, mark):
+        """The /a2a file of the person's project, written so that `a2a team remove` can take it out."""
         f = Path(proj_dir) / rel
         if f.exists() and mark not in f.read_text(encoding="utf-8", errors="replace"):
             print(f"  ! {f.as_posix()} 已存在且不是 a2a 產生的，沒有覆蓋")
             return None
-        f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_text(body, encoding="utf-8")
+        project_files.write_file(f, body, ours=True)
         return f.as_posix()
 
     def setup_master_project(self, proj_dir, tool, slash_body=None, slash_mark=None):

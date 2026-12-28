@@ -15,7 +15,9 @@ from a2a_lib import budget as bg
 from a2a_lib import frozen
 from a2a_lib import herdr as herdr_mod
 from a2a_lib.adapters import get_adapter
-from a2a_lib.card import UNCLOSED, build_card, closing_record, decisions, waiting_hours, write_card
+from a2a_lib.card import (
+    TEST_RECORD, UNCLOSED, build_card, closing_record, decisions, prepare_notes, waiting_hours, write_card,
+)
 from a2a_lib.herdr import (
     PANE_ENV, agent_gone, agent_info, agent_state, herdr, live_panes, notify, ring, screen,
 )
@@ -226,6 +228,8 @@ def write_boot(run, meta, skills, skill_dirs):
         ),
         f"- 想要新 skill、或要改既有 skill：寫在 `{(Path(run) / 'skills_draft').as_posix()}/<name>/SKILL.md` 並直接使用；"
         "不要改上面任何檔案（改了也會被還原）。",
+        f"- 新的驗證方法：放 `{(Path(run) / 'validation_draft').as_posix()}/<name>/`，試跑結果寫在裡面的 `{TEST_RECORD}`。",
+        f"- 進度寫在 `{(Path(run) / 'progress.md').as_posix()}`，待辦寫在 `{(Path(run) / 'todo.md').as_posix()}`。",
         "",
     ]
     lines += (
@@ -260,7 +264,7 @@ def write_boot(run, meta, skills, skill_dirs):
     if prev:
         lines += [
             "## 這是第 %d 次 attempt，前面的 attempt 失敗了" % len(meta["attempts"]),
-            "先讀 journal.md 和 work/，從前一個 attempt 停下的地方接著做，不要從頭來。",
+            "先讀 progress.md、todo.md、journal.md 和 work/，從前一個 attempt 停下的地方接著做，不要從頭來。",
             "",
         ]
         for p in prev:
@@ -531,7 +535,7 @@ def cmd_call(a):
         r = m.get("parent_run")
     # v3.3: the same role may appear again in the chain (each call is a new instance);
     # runaway delegation is bounded by max_depth only.
-    max_depth = CFG.get("max_depth", 3)
+    max_depth = bg.max_depth(parent)
     if new_depth > max_depth:
         die(f"depth limit {max_depth} reached (depth {new_depth}): {' <- '.join(chain)}")
 
@@ -619,6 +623,7 @@ def cmd_call(a):
     meta.update(trial)
     (run / "task.md").write_text(task, encoding="utf-8")
     (run / "journal.md").write_text(f"# Journal — {meta['run_id']}\n\n角色 {a.role}，由 {me or '最上層'} 呼叫。\n", encoding="utf-8")
+    prepare_notes(run)
     meta = init_meta(run, meta, initial_msg=("down", "task", task, True))
     active_runs_add(run)
     index_add({"path": run.as_posix(), "run_id": meta["run_id"], "role": a.role, "parent": caller["run"], "created": meta["created"], **trial})

@@ -17,6 +17,8 @@
 - 永久工具：`<TMP>/scratch/stock_data_collector_temp/20261206-120000_claude-sonnet_0001/role/tools/`
 - 角色專屬 MCP（已在啟動時接上）：twse-local。MCP server 可能要 30 秒左右才就緒：工具清單裡還沒看到時先做別的準備，再檢查；超過 2 分鐘仍看不到才回報 failed。工具名稱可能帶前綴（例如 role_twse-local）。
 - 想要新 skill、或要改既有 skill：寫在 `<TMP>/scratch/stock_data_collector_temp/20261206-120000_claude-sonnet_0001/skills_draft/<name>/SKILL.md` 並直接使用；不要改上面任何檔案（改了也會被還原）。
+- 新的驗證方法：放 `<TMP>/scratch/stock_data_collector_temp/20261206-120000_claude-sonnet_0001/validation_draft/<name>/`，試跑結果寫在裡面的 `TEST.md`。
+- 進度寫在 `<TMP>/scratch/stock_data_collector_temp/20261206-120000_claude-sonnet_0001/progress.md`，待辦寫在 `<TMP>/scratch/stock_data_collector_temp/20261206-120000_claude-sonnet_0001/todo.md`。
 
 ## 角色資產（不在快照裡；直接在原處使用）
 

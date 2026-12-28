@@ -24,6 +24,9 @@ DECISIONS = ("adopted", "rejected", "regression", "seen")
 WORKER_FIELDS = ("card", "made_new", "skills_draft", "validation_draft", "summary", "evidence")
 OLD_WORKER_FIELDS = ("new", "new_skills", "new_checks", "summary", "evidence")      # before 5.6.0
 AUTONOMOUS = "[自主決定]"
+TEST_RECORD = "TEST.md"         # in validation_draft/<name>/: what happened when the check was tried
+PROGRESS = "# 進度\n\n## 做完的\n\n## 正在做\n\n## 下一步\n"
+TODO = "# 待辦\n\n<!-- 一行一件：- [ ] 還沒做，- [x] 做完。交件前都要勾完；不做的刪掉並在 journal 寫原因 -->\n"
 
 
 def _str_list(v):
@@ -39,6 +42,35 @@ def _worker(made_new, skills, checks, summary, evidence):
 
 def drafts(run):
     return sorted(p.parent.name for p in (Path(run) / "skills_draft").glob("*/SKILL.md"))
+
+
+def prepare_notes(run):
+    """What a new run starts with, so another attempt can carry on and a check comes with proof that it works."""
+    (Path(run) / "validation_draft").mkdir(exist_ok=True)
+    for name, text in (("progress.md", PROGRESS), ("todo.md", TODO)):
+        (Path(run) / name).write_text(text, encoding="utf-8")
+
+
+def scan_notes(run, worker):
+    """Warnings about validation_draft/ and todo.md."""
+    run, out = Path(run), []
+    root = run / "validation_draft"
+    have = {p.name: p for p in root.iterdir() if not p.name.startswith(".")} if root.is_dir() else {}
+    listed = set(worker["validation_draft"]) if worker else set()
+    for name in sorted(listed - set(have)):
+        out.append(f"小卡寫了驗證方法 {name}，但 validation_draft/{name}/ 不存在")
+    for name in sorted(set(have) - listed):
+        out.append(f"validation_draft/ 有 {name}，但小卡沒寫")
+    for name, p in sorted(have.items()):
+        rec = p / TEST_RECORD
+        if not rec.is_file() or not rec.read_text(encoding="utf-8", errors="replace").strip():
+            out.append(f"驗證方法 {name} 沒有測試紀錄（validation_draft/{name}/{TEST_RECORD}）")
+    todo = run / "todo.md"
+    text = re.sub(r"<!--.*?-->", "", todo.read_text(encoding="utf-8", errors="replace"), flags=re.S) if todo.is_file() else ""
+    left = re.findall(r"^\s*[-*]\s*\[ \]\s*\S", text, flags=re.M)
+    if left:
+        out.append(f"todo.md 還有 {len(left)} 件沒勾")
+    return out
 
 
 def read_worker(run):
@@ -77,7 +109,7 @@ def read_worker(run):
         warnings.append(f"小卡寫了 skill {name}，但 skills_draft/{name}/SKILL.md 不存在")
     for name in sorted(have - listed):
         warnings.append(f"skills_draft/ 有 skill {name}，但小卡沒寫")
-    return worker, warnings
+    return worker, warnings + scan_notes(run, worker)
 
 
 def count_autonomous(run):
@@ -92,8 +124,9 @@ def count_autonomous(run):
 def _files(run):
     """What to read about this run, relative to its folder."""
     run = Path(run)
-    names = [n for n in ("task.md", "result.md", "retro.md", "journal.md", "verify.json") if (run / n).is_file()]
-    more = [*run.glob("msgs/*feedback*.md"), *run.glob("skills_draft/*/SKILL.md")]
+    names = [n for n in ("task.md", "result.md", "retro.md", "journal.md", "progress.md", "todo.md", "verify.json") if (run / n).is_file()]
+    more = [*run.glob("msgs/*feedback*.md"), *run.glob("skills_draft/*/SKILL.md"),
+            *(p for p in run.glob("validation_draft/**/*") if p.is_file())]
     return names + sorted(p.relative_to(run).as_posix() for p in more)
 
 

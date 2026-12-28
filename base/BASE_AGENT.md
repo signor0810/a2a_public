@@ -16,6 +16,8 @@
 | `journal.md` | 你 | 只追加 |
 | `work/` | 你 | 所有中間產物都放這裡 |
 | `skills_draft/` | 你 | 臨時／提案 skill 放 `<name>/SKILL.md`（不改快照） |
+| `validation_draft/` | 你 | 新的驗證方法放 `<name>/`，裡面要有 `TEST.md`（測試紀錄） |
+| `progress.md`、`todo.md` | 你 | 進度與待辦，開工時已建好 |
 | `retro.md` | 你 | 交件前必寫 |
 | `result.md` | a2a | 由 `reply --type result` 寫入 |
 | `card.json` | a2a | 結案時產生的 run 卡，不要寫 |
@@ -75,6 +77,9 @@ a2a reply --type result      --file work/result.md         --run <run>   # 必�
 ## 6. 記錄
 
 - `journal.md` 記：決策、問題、解法、死路、`[人類介入]`、`[自主決定]`、`[feedback #N]`。不要記流水帳。可以用 `a2a note "…" --run <run>`。
+- `progress.md`：做到哪、下一步是什麼。每完成一段就更新；換人接手（retry）時先讀它。
+- `todo.md`：一行一件 `- [ ]`，做完改 `- [x]`。交件前還沒勾的，結案時會變成警告。
+- `validation_draft/<name>/`：做出能重複使用的檢查（腳本或步驟）時放這裡，`TEST.md` 寫實際試過的結果：好的輸入有過、壞的輸入有擋下來。沒有 `TEST.md` 結案時會變成警告。
 - **自己決定的事要標記**：任務沒寫清楚、你沒問就自己選了做法時，在 journal 寫一行 `[自主決定] <選了什麼，為什麼>`，一個決定一行。引擎會數行數，寫進 run 卡。
 - `retro.md`（交件前必寫）。**第一行就是 `---`**，前面不能有標題或空行；開頭是小卡，六欄都要寫，引擎用它產生 run 卡：
 
@@ -83,7 +88,7 @@ a2a reply --type result      --file work/result.md         --run <run>   # 必�
 card: 1                        # 固定寫 1
 made_new: true                 # 這次有沒有做出以後能重用的新東西；沒有就寫 false，下面兩個清單寫 []
 skills_draft: [foo]            # 新 skill 的名稱，要和 skills_draft/<name>/ 一致
-validation_draft: []           # 新的驗證方法名稱
+validation_draft: []           # 新的驗證方法名稱，要和 validation_draft/<name>/ 一致
 summary: "一句話，這次改了什麼"   # 用引號包起來
 evidence: "work/compare.md：3 筆都對"   # 一段文字：看哪個檔案、哪裡能證明；沒有就寫 ""
 ---
