@@ -97,3 +97,12 @@ def test_watch_when_the_pane_is_gone(a2a, fake_herdr):
     assert a2a.meta(undelivered)["status"] == "stalled"
     m = a2a.meta(delivered)
     assert (m["status"], m["verdict"]) == ("done", None)
+
+
+def test_worker_rules_cover_exit_codes_and_long_waits(a2a):
+    """Both rules are in BASE_AGENT.md, which BOOT.md lists first, and the command in it is accepted."""
+    rules = (a2a.repo / "base" / "BASE_AGENT.md").read_text(encoding="utf-8")
+    assert 'echo "exit=$?"' in rules and "$LASTEXITCODE" in rules
+    assert "a2a notify --project <專案資料夾> --source <工作名稱> --text" in rules
+    p = a2a.run("notify", "--project", a2a.repo, "--source", "training job", "--text", "failed, see log")
+    assert "training-job" in p.stdout

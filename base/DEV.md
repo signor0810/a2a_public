@@ -68,6 +68,7 @@
 | `retry` 用開 run 時的角色 | `call` 時凍結角色，放在 worker 的 run 之外；`retry`、回饋上限、閒置提醒、`can_call` 都從這份讀（ENGINE_CONTRACT §5） | 5.3.0 | E-10 |
 | 驗收用開 run 時的檢查 | `verify:` 從凍結的角色讀；雜湊不符就不驗收；改 `meta.json` 的角色名稱沒有作用 | 5.3.0 | E-11 |
 | run 裡沒有回歸案例 | 角色的 `evals/` 不進快照和凍結版，也不影響角色 sha；`new-role` 照樣帶 | 5.3.0 | E-12 |
+| worker 規範：結束碼、長時間等待 | 沒有輸出的指令要印結束碼；等很久的外部工作先交件，完成後 `a2a notify`（`BASE_AGENT.md` §2） | 5.3.0 | E-13 |
 
 ## 怎麼測試
 
