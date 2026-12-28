@@ -21,7 +21,7 @@
 | `.a2a/` | a2a | 各 agent 的設定與 MCP 檔 |
 | `.claude/`、`.agents/`、`.cursor/`、`.opencode/`、`opencode.json` | a2a | 依 agent 放的 skill 與設定 |
 | `herdr.log`、`transcript*.txt`、`sessions/` | a2a | pane 紀錄、session transcript |
-| `verify.json` | a2a | verify 結果 |
+| `verify.json` | a2a | verify 結果，和用了哪一版角色的檢查 |
 
 其他位置：`<workspace>/_index.jsonl`（開始與結案各一行）；`<專案>/.a2a/events/`（`notify`）；`base/state/`（`runs.jsonl`、`active_runs.json`、`pane_runs.json`、`ring/`、`models_cache.json`、`frozen/`（凍結的角色，§5））；`base/logs/herdr-*.log`。
 
@@ -66,7 +66,7 @@
 
 「進行中」（`ACTIVE`）＝`starting, working, waiting_caller, waiting_child, needs_human, stalled`。
 
-強制條件：`reply --type result` 前要有 `retro.md`；`close` 時子 run 都已結案（或 `--recursive`／`--force`）；`accepted` 前 `verify:` 要過（或 `--no-verify`）。
+強制條件：`reply --type result` 前要有 `retro.md`；`close` 時子 run 都已結案（或 `--recursive`／`--force`）；`accepted` 前 `verify:` 要過（或 `--no-verify`）；檢查從凍結的角色來（§5）。
 
 ## 4. 設定覆蓋順序（左邊優先）
 
@@ -98,8 +98,9 @@
 
 - 內容放 `base/state/frozen/pkg/<內容雜湊>/`，相同內容的 run 共用一份；哪個 run 用哪一份記在 `base/state/frozen/runs/`，由 run 的路徑推算，不看 worker 改得到的 `meta.json`。
 - 從凍結版讀：`<run>/role/` 快照（每次啟動都重新複製）、`allowed_agents`、`fallbacks`、`can_call`、MCP、`max_feedback_rounds`、`idle_alert_min`。
+- `verify:` 的清單和腳本也從凍結版讀，而且角色是誰看凍結紀錄，不看 `meta.json`：worker 改 `<run>/role/` 或 `meta.json` 的角色名稱都沒有作用。驗收前先重算雜湊，再複製到暫存資料夾執行；用了哪一版記在 `verify.json` 的 `role` 和 `meta.json` 的 `verify`。
 - 不凍結：`assets/`（路徑仍指向正式角色包，`retry` 用到的是現在的內容）、本機設定檔。`vars` 在開 run 時就解析好，記在 `meta.json`。
-- 凍結版不見或內容和紀錄的雜湊不符：`retry` 拒絕。5.3.0 以前的 run 沒有凍結版：`retry` 用角色現在的內容並警告。
+- 凍結版不見或內容和紀錄的雜湊不符：`retry` 和驗收都拒絕並說明原因（自己檢查過可以 `close --no-verify`）。5.3.0 以前的 run 沒有凍結版：`retry` 和驗收用角色現在的內容並警告。
 - `prune --yes` 刪 run 時一起清；手動刪掉的 run 在下次 `prune --yes` 清。還有 run 在用的那份會留著。
 - worker 的 deny 規則包含 `base/state/frozen/`。**擋一般修改，不擋刻意繞過**：worker 和引擎是同一個系統帳號，而且 opencode、cursor 的規則不管 shell。
 

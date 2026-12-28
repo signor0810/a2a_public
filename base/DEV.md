@@ -66,6 +66,7 @@
 | agy 第一句話不再消失 | 等 agy 自己的 log 說能輸入才送；以 log 的 `HandleUserInput` 確認、沒收到重送一次；session id 取自 log；`doctor --agent` 同一套（ENGINE_CONTRACT §9） | 5.2.1 | `fix/agy-first-prompt` |
 | worker 的 Python 用 UTF-8 | 開 pane 時帶 `PYTHONIOENCODING=utf-8`（`herdr.PANE_ENV`），Windows 主控台印中文不再出錯 | 5.2.2 | `fix/research-latest` |
 | `retry` 用開 run 時的角色 | `call` 時凍結角色，放在 worker 的 run 之外；`retry`、回饋上限、閒置提醒、`can_call` 都從這份讀（ENGINE_CONTRACT §5） | 5.3.0 | E-10 |
+| 驗收用開 run 時的檢查 | `verify:` 從凍結的角色讀；雜湊不符就不驗收；改 `meta.json` 的角色名稱沒有作用 | 5.3.0 | E-11 |
 
 ## 怎麼測試
 

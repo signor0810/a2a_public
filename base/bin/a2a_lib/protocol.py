@@ -709,11 +709,11 @@ def cmd_close(a):
         die(f"children still open (close them first, or --recursive / --force): {still}")
     warnings, verify_ok = [], None
     if a.verdict == "accepted":
-        if bg.verify_specs(run) and not getattr(a, "no_verify", False):
+        if not getattr(a, "no_verify", False) and bg.verify_specs(run):
             # Always re-run at accept: a cached {"ok": true} lives in meta.json, which the worker can write.
             rec = bg.run_verify(run)
             verify_ok = rec["ok"]
-            meta = update_meta(run, lambda m: m.update({"verify": {"ts": rec["ts"], "ok": rec["ok"], "n": len(rec["results"])}}))
+            meta = update_meta(run, lambda m: m.update({"verify": bg.verify_meta(rec)}))
             if not rec["ok"]:
                 bad = [r["cmd"] for r in rec["results"] if not r["ok"]]
                 die(f"verify failed {bad} (see {Path(run).as_posix()}/verify.json); fix, reject, or close with --no-verify", 2)

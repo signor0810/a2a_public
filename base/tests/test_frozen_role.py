@@ -151,3 +151,98 @@ def test_workers_get_deny_rules_for_the_frozen_roles(fx, agent, file):
         ws = Path(meta(json.loads(out)["run_dir"])["attempts"][0]["cwd"])
     where = (fx.root / "state" / "frozen").as_posix().split(":", 1)[-1]
     assert where in (ws / file).read_text(encoding="utf-8")
+
+
+# ---- verify
+CHECK = "import pathlib, sys\nsys.exit(0 if pathlib.Path(sys.argv[1], {name!r}).exists() else 3)\n"
+
+
+def add_check(pkg, *names):
+    (pkg / "tools").mkdir(exist_ok=True)
+    for n in names:
+        (pkg / "tools" / f"{n}.py").write_text(CHECK.format(name=n), encoding="utf-8")
+    edit_role(pkg, verify=[f"tools/{n}.py {{work}}" for n in names])
+
+
+def verify(fx, a2a, run):
+    """(exit code, verify.json or None)"""
+    f = Path(run) / "verify.json"
+    f.unlink(missing_ok=True)
+    try:
+        fx.run_cli(a2a, ["verify", str(run)])
+        code = 0
+    except SystemExit as e:
+        code = e.code
+    return code, json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
+
+
+def test_verify_runs_only_the_checks_of_the_start(fx):
+    pkg = fx.roles_root / "runner"
+    add_check(pkg, "one")
+    commit(pkg)
+    with fx.activate() as a2a:
+        run = call(fx, a2a)
+        (run / "work" / "one").write_text("", encoding="utf-8")
+        edit_role(pkg, version=3)
+        add_check(pkg, "one", "two")
+        commit(pkg)
+        code, rec = verify(fx, a2a, run)
+        assert code == 0 and [r["cmd"] for r in rec["results"]] == ["tools/one.py {work}"]
+        assert (rec["role"]["from"], rec["role"]["version"], rec["role"]["sha"]) == ("run start", 2, meta(run)["role_sha"])
+        assert meta(run)["verify"]["role_version"] == 2
+        assert verify(fx, a2a, call(fx, a2a))[0] == 1       # a new run gets the new checks
+
+
+def test_worker_cannot_point_verify_at_another_role(fx):
+    add_check(fx.roles_root / "runner", "one")
+    with fx.activate() as a2a:
+        run = call(fx, a2a)
+        m = meta(run)
+        m.update(role="intern")                             # intern has no verify: at all
+        (run / "meta.json").write_text(json.dumps(m), encoding="utf-8")
+        code, rec = verify(fx, a2a, run)
+        assert code == 1 and rec["role"]["role"] == "runner"
+        with pytest.raises(SystemExit) as e:
+            fx.run_cli(a2a, ["close", str(run), "--verdict", "accepted"])
+        assert e.value.code == 2 and meta(run)["status"] != "closed"
+
+
+def test_changed_or_missing_copy_is_never_verified(fx):
+    add_check(fx.roles_root / "runner", "one")
+    with fx.activate() as a2a:
+        run = call(fx, a2a)
+        (run / "work" / "one").write_text("", encoding="utf-8")
+        copy = fx.root / "state" / "frozen" / "pkg" / frozen_dirs(fx)[0]
+        edit_role(copy, verify=[])                          # the check is gone: must not read as "nothing to check"
+        assert verify(fx, a2a, run) == (2, None)
+        with pytest.raises(SystemExit) as e:
+            fx.run_cli(a2a, ["close", str(run), "--verdict", "accepted"])
+        assert e.value.code == 2
+        shutil.rmtree(copy)
+        assert verify(fx, a2a, run) == (2, None)
+        records(fx)[0].unlink()
+        assert verify(fx, a2a, run) == (2, None)
+        fx.run_cli(a2a, ["close", str(run), "--verdict", "accepted", "--no-verify"])
+        assert meta(run)["status"] == "closed"
+
+
+def test_check_that_writes_next_to_itself_does_not_spoil_the_copy(fx):
+    pkg = fx.roles_root / "runner"
+    add_check(pkg, "one")
+    body = "import pathlib\npathlib.Path(__file__).with_name('cache.txt').write_text('x')\n"
+    (pkg / "tools" / "one.py").write_text(body, encoding="utf-8")
+    with fx.activate() as a2a:
+        run = call(fx, a2a)
+        assert [verify(fx, a2a, run)[0] for _ in range(2)] == [0, 0]
+
+
+def test_old_run_is_verified_with_the_current_role_and_warns(fx):
+    pkg = fx.roles_root / "runner"
+    with fx.activate() as a2a:
+        run = call(fx, a2a)
+        make_old(fx, run)
+        add_check(pkg, "one")
+        (run / "work" / "one").write_text("", encoding="utf-8")
+        _, err = fx.run_cli(a2a, ["verify", str(run)])
+    assert "沒有凍結的角色" in err
+    assert json.loads((run / "verify.json").read_text(encoding="utf-8"))["role"]["from"] == "registered now"

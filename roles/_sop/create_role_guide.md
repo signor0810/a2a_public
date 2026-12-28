@@ -122,7 +122,7 @@ limits: {max_feedback_rounds: 3, idle_alert_min: 15}
 ### tools 與 `verify:`
 - 至少一支自我檢查工具接到 `verify:`；`a2a close --verdict accepted` 會先跑。
 - 第一個參數必須是角色包裡的檔案；佔位符只有 `{run}`、`{work}`；用 Python 寫（Windows、Linux 都能跑）；exit 0 = 過，不過要印原因。要用到 var 的值就讀 `{run}/meta.json`。
-- `verify:` 是從角色包執行的：工具不要在自己旁邊寫任何東西（快取、`__pycache__`：`sys.dont_write_bytecode = True`），也不要有指向原資料夾的預設路徑。
+- `verify:` 用的是開 run 時那一版的角色，在暫存的複本裡執行（沒有 `assets/`；資產的路徑讀 `{run}/meta.json`）：工具不要在自己旁邊寫任何東西（快取、`__pycache__`：`sys.dont_write_bytecode = True`），也不要有指向原資料夾的預設路徑。
 
 ### MCP、vars、資產
 - `mcp.json` 用標準格式，機器值用 `{變數}`，值放本機設定檔的 `vars`；不放金鑰。

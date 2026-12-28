@@ -9,6 +9,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from datetime import datetime
 from pathlib import Path
@@ -264,14 +265,23 @@ def check_requires(role, rc):
 
 
 # ---------------------------------------------------------------- verify
-def verify_pkg(run):
-    """The registered role package of a run. verify: is read from here, never from <run>/role/:
-    the snapshot sits in the worker's writable folder, so a worker could edit away its own check."""
-    return role_pkg(load_meta(Path(run))["role"])
+def verify_source(run):
+    """(role package to verify with, which version it is). The role as frozen when the run started, found without
+    asking anything the worker can write: not <run>/role/, and not the role name in meta.json.
+    Dies when the frozen copy is missing or changed. Runs from before 5.3.0 use the registered package."""
+    from a2a_lib import frozen
+    folder, rec, problem = frozen.lookup(run)
+    if problem:
+        die(f"verify: {problem}. Nothing was verified; check the result yourself, then close with --no-verify or reject it.", 2)
+    if folder:
+        return folder, {"from": "run start", **{k: rec[k] for k in ("role", "version", "sha", "dirty", "hash")}}
+    role = load_meta(Path(run))["role"]
+    info = frozen.pkg_info(role)
+    return role_pkg(role), {"from": "registered now", "role": role, **{k: info[k] for k in ("version", "sha", "dirty")}}
 
 
-def verify_specs(run):
-    f = verify_pkg(run) / "role.yaml"
+def verify_specs(run, pkg=None):
+    f = (pkg or verify_source(run)[0]) / "role.yaml"
     if not f.exists():
         return []
     v = (yaml.safe_load(f.read_text(encoding="utf-8")) or {}).get("verify") or []
@@ -279,12 +289,41 @@ def verify_specs(run):
 
 
 def run_verify(run, timeout=600):
-    """Run role.yaml `verify:` commands from the registered role package (no arbitrary commands)."""
+    """Run the role's `verify:` commands (no arbitrary commands) and write verify.json."""
+    from a2a_lib import frozen
     run = Path(run)
-    pkg = verify_pkg(run).resolve()
+    src, which = verify_source(run)
+    if "hash" not in which:
+        print("a2a warning: 這個 run 沒有凍結的角色（5.3.0 以前開的），用角色現在的檢查驗收", file=sys.stderr)
+        results = _run_specs(run, src.resolve(), timeout)
+    else:
+        # From a private copy, hashed after copying: what is checked is what runs, and a check that writes next
+        # to itself cannot spoil the copy other runs share.
+        tmp = Path(tempfile.mkdtemp(prefix="a2a_verify_")).resolve()
+        try:
+            pkg = tmp / "role"
+            shutil.copytree(src, pkg)
+            if frozen.tree_hash(pkg) != which["hash"]:
+                die(f"verify: the frozen role of this run was changed after the run started: {src.as_posix()}", 2)
+            results = _run_specs(run, pkg, timeout)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+    rec = {"ts": now(), "ok": all(r["ok"] for r in results), "role_pkg": src.as_posix(), "role": which, "results": results}
+    (run / "verify.json").write_text(json.dumps(rec, ensure_ascii=False, indent=2), encoding="utf-8")
+    return rec
+
+
+def verify_meta(rec):
+    """What meta.json keeps of a verify result."""
+    return {"ts": rec["ts"], "ok": rec["ok"], "n": len(rec["results"]),
+            "role_version": rec["role"]["version"], "role_sha": rec["role"]["sha"]}
+
+
+def _run_specs(run, pkg, timeout):
     py = (CFG.get("vars") or {}).get("python") or sys.executable
+    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
     results = []
-    for spec in verify_specs(run):
+    for spec in verify_specs(run, pkg):
         argv = shlex.split(str(spec).replace("\\", "/"))
         script = (pkg / argv[0]).resolve() if argv else None
         if not argv or not script.is_file() or not script.is_relative_to(pkg):
@@ -293,14 +332,12 @@ def run_verify(run, timeout=600):
         args = [a.replace("{run}", run.as_posix()).replace("{work}", (run / "work").as_posix()) for a in argv[1:]]
         cmd = [py, str(script), *args] if script.suffix == ".py" else [str(script), *args]
         try:
-            p = subprocess.run(cmd, cwd=run, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+            p = subprocess.run(cmd, cwd=run, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, env=env)
             out = ((p.stdout or "") + (p.stderr or ""))[-2000:]
             results.append({"cmd": spec, "ok": p.returncode == 0, "rc": p.returncode, "out": out})
         except (OSError, subprocess.TimeoutExpired) as e:
             results.append({"cmd": spec, "ok": False, "rc": None, "out": str(e)})
-    rec = {"ts": now(), "ok": all(r["ok"] for r in results), "role_pkg": pkg.as_posix(), "results": results}
-    (run / "verify.json").write_text(json.dumps(rec, ensure_ascii=False, indent=2), encoding="utf-8")
-    return rec
+    return results
 
 
 def cmd_verify(a):
@@ -310,7 +347,7 @@ def cmd_verify(a):
         print(json.dumps({"run": Path(run).as_posix(), "verify": None, "note": "role.yaml has no verify:"}, ensure_ascii=False))
         return
     rec = run_verify(run)
-    update_meta(run, lambda m: m.update({"verify": {"ts": rec["ts"], "ok": rec["ok"], "n": len(rec["results"])}}))
+    update_meta(run, lambda m: m.update({"verify": verify_meta(rec)}))
     print(json.dumps(rec, ensure_ascii=False, indent=2))
     if not rec["ok"]:
         sys.exit(1)

@@ -136,7 +136,7 @@ class RedTeamFixTests(unittest.TestCase):
             self.assertEqual(self.exit_code(a2a, ["verify", r["run_id"]]), 1)
             rec = json.loads((Path(r["run_dir"]) / "verify.json").read_text(encoding="utf-8"))
             self.assertFalse(rec["ok"])
-            self.assertEqual(rec["role_pkg"], pkg.resolve().as_posix())
+            self.assertIn("/state/frozen/pkg/", rec["role_pkg"])
 
     def test_worker_cannot_raise_budget(self):
         fx = self.fx
