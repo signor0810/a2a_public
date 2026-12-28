@@ -117,6 +117,7 @@ worker 只載入角色快照和 a2a 寫進 run 的設定。沒隔離成功時照
 
 - 本機設定 `agents.<agent>.isolate: false` 可以關掉隔離，之後都當成沒有隔離。
 - **例外，不啟動**（`launch_failed`）：沒有隔離、agent 會讀上層資料夾（轉接層的 `reads_above`；agy 不會）、`cwd_mode: run`，而且角色工作區根目錄有它會讀的設定。用 `a2a doctor --clean-ws <角色>` 搬走後再 `retry`。更上層的資料夾只警告。`cwd_mode: ws` 只警告，因為 a2a 自己也把設定寫在那裡。
+- 用 `call --workspace` 指定別處時，要加 `--workspace <資料夾>` 才會清到那裡；被擋時的提示會印出完整指令。
 - `clean-ws` 遇到還沒結案、直接在工作區根目錄工作的 run，會略過那個角色並回錯誤碼。
 
 **claude**（`adapters/claude.py`）
@@ -138,7 +139,7 @@ worker 只載入角色快照和 a2a 寫進 run 的設定。沒隔離成功時照
 | 角色 MCP | 有 | 有 | 有 | 有 |
 | deny 規則 | 檔案＋shell 指令 | 檔案＋指令 | 檔案寫入 | 檔案編輯（1.x 加 shell 指令） |
 | 列得出 model（派工前檢查） | 否 | 是 | 是 | 是 |
-| 確認收到第一句話 | Herdr 狀態 | 自己的 log（§9） | Herdr 狀態 | Herdr 狀態（1.x 再看對話有沒有建立） |
+| 確認收到第一句話 | Herdr 狀態 | 自己的 log（§9） | Herdr 狀態 | 對話裡有沒有這句話（§9） |
 | session id | 引擎指定 | 自己的 log、Herdr 回報，或從 transcript 找 | 預先建立 | 引擎產生（1.x 事後找，§10） |
 | token 用量 | 有 | 有 | 無 | 有 |
 | 隔離（§7） | 有 | 登入後有 | 無 | 有 |
@@ -159,6 +160,11 @@ agy（1.6.4）在 Herdr 報 `idle` 之後幾秒才能接收輸入，這段時間
 2. 送出後等 `HandleUserInput`；20 秒內沒有：輸入框裡還有那句話就只按 Enter，否則重送一次；log 已經收到就不會再送。再等 20 秒仍沒有就是 `boot_failed`。
 3. session id 取 log 的 `Created conversation <id>`。
 4. 找不到這次的 log（其他版本、其他路徑）：退回 Herdr 狀態，並在 `journal.md` 註明。
+
+opencode（v2、1.x）也會在 Herdr 報 `idle` 之後才畫好輸入框，電腦忙時第一句話會消失（v2.4.4 實測）。做法和 agy 相同，證據改成「這次 attempt 的對話裡有這句話」；只有對話存在不算，因為 v2 可能先建立對話。
+
+- 沒有證據時：畫面上還有那句話就只按 Enter，沒有才重送一次。
+- 對話指令不能用的版本：連續幾次看到 Herdr 顯示 `working` 也算收到，避免重送。
 
 ### Herdr 不肯送話時
 

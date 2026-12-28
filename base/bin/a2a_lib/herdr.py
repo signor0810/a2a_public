@@ -214,7 +214,7 @@ def prompt_with_proof(target, pane, text, received, wait_s=20):
             time.sleep(1)
         if attempt:
             break
-        if text[:24] in screen(pane):
+        if _on_screen(pane, text):
             retried = "pressing Enter again"
             herdr("agent", "send-keys", target, "enter")
         else:
@@ -222,7 +222,7 @@ def prompt_with_proof(target, pane, text, received, wait_s=20):
             ok, res = send_prompt(target, text)
             if not ok:
                 return False, f"resend failed: {res}", None
-    return False, f"the agent did not take the first prompt (no sign of it in its own log after {retried})", None
+    return False, f"the agent did not take the first prompt (no sign of it in its own records after {retried})", None
 
 
 def _resolve_pane_id(target):

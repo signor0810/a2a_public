@@ -75,7 +75,7 @@ agents:
     # isolate: false     # 換了家目錄之後登入不見時才加；worker 會讀到你個人的設定
 ```
 
-設好先跑 `a2a doctor --agent opencode`：它會真的啟動、送一句話、匯出對話、讀用量。要看到 `ok: true`，而且 `warnings` 是空的。
+設好先跑 `a2a doctor --agent opencode`：它會真的啟動、送一句話、匯出對話、讀用量。要看到 `ok: true`，而且 `warnings` 是空的；模型沒回答時會是 `ok: false`，原因在 `model_error` 和 `screen`。
 
 注意：
 

@@ -445,6 +445,9 @@ class IsolatedA2A:
                 if listing is None:  # default: the CLI "cannot list" -> preflight skips the name check
                     return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="")
                 return subprocess.CompletedProcess(cmd, 0, stdout=listing, stderr="")
+            if isinstance(cmd, str) and "opencode session list" in cmd:
+                kwargs["stdout"].write(b"[]\n")
+                return subprocess.CompletedProcess(cmd, 0, stderr="")
             if isinstance(cmd, str) and "opencode session export" in cmd:
                 kwargs["stdout"].write(b'{"messages": []}\n')
                 return subprocess.CompletedProcess(cmd, 0, stderr="")

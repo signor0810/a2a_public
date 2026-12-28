@@ -140,6 +140,22 @@ def test_settings_in_the_workspace_stop_an_agent_that_would_read_them(fx):
         assert call(fx, a2a, agent="cursor")[1]["status"] == "working"
 
 
+def test_clean_ws_reaches_the_folder_given_with_workspace(fx):
+    set_agent(fx, "cursor", cwd_mode="run")
+    other = fx.tmp / "other place"
+    other.mkdir()
+    (other / "AGENTS.md").write_text("x", encoding="utf-8")
+    task = fx.proj_dir / "t.md"
+    task.write_text("do it", encoding="utf-8")
+    argv = ["call", "intern", "--agent", "cursor", "--file", str(task), "--workspace", str(other)]
+    with fx.activate() as a2a:
+        note = json.loads(fx.run_cli(a2a, argv)[0])["note"]
+        assert f'doctor --clean-ws intern --workspace "{other.as_posix()}"' in note
+        fx.run_cli(a2a, ["doctor", "--clean-ws", "intern", "--workspace", str(other)])
+        assert not (other / "AGENTS.md").exists() and list(other.glob("_legacy/*/AGENTS.md"))
+        assert json.loads(fx.run_cli(a2a, argv)[0])["status"] == "working"
+
+
 def test_workspace_mode_only_warns(fx):
     """There a2a writes such files itself, so they say nothing about a stranger's settings."""
     set_agent(fx, "cursor", cwd_mode="ws")

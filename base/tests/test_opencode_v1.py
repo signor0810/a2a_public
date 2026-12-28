@@ -212,17 +212,75 @@ def test_missing_usage_is_a_warning_and_can_be_filled_later(fx):
     assert not any("token 用量" in w for w in json.loads((run / "card.json").read_text(encoding="utf-8"))["warnings"])
 
 
-def test_a_new_session_proves_the_first_prompt_arrived(fx):
+class Tui:
+    """Herdr says idle all the time. The CLI loses the first `lost` prompts; one it took is stored after `slow` naps."""
+
+    def __init__(self, fx, v1, lost=0, slow=0, early=False):
+        self.fx, self.v1, self.lost, self.slow, self.early = fx, v1, lost, slow, early
+        self.sent, self.naps, self.due = [], 0, None
+        fx.herdr.prompt_moves_to_working = False
+        self._handle = fx.herdr.handle
+        fx.herdr.handle = self.handle
+
+    def handle(self, args):
+        if tuple(args[:2]) == ("agent", "prompt"):
+            self.sent.append(args[3])
+            if self.early and len(self.sent) == 1:
+                self.store("ses_1", "")                 # a session, but nothing in it yet
+            if len(self.sent) > self.lost and self.due is None:
+                self.due = self.naps + self.slow
+                self.fx.herdr.screen_text = "  ┃ " + args[3]
+        return self._handle(args)
+
+    def store(self, sid, text):
+        self.v1.rows = [r for r in self.v1.rows if r["id"] != sid]
+        run = next(self.fx.ws_root.glob("intern_temp/*/BOOT.md")).parent
+        self.v1.session(sid, run, first=text or "(empty)")
+
+    def nap(self, _s):
+        self.naps += 1
+        if self.due is not None and self.naps >= self.due:
+            self.store("ses_1", self.sent[-1])
+
+
+@pytest.mark.parametrize("kw, sent", [
+    ({}, 1),
+    ({"lost": 1}, 2),                       # lost: sent once more
+    ({"lost": 1, "early": True}, 2),        # the session exists, the message does not: still lost
+    ({"slow": 30}, 1),                      # taken but slow: never sent twice
+])
+def test_first_prompt_is_proved_by_the_message_in_the_session(fx, kw, sent):
     v1 = V1(fx)
     with fx.activate() as a2a:
         no_herdr_ids(fx)
-        fx.herdr.prompt_moves_to_working = False
-        naps = []
-
-        def nap(_s):        # Herdr keeps saying idle; the session appears after a while
-            naps.append(1)
-            if len(naps) == 20:
-                v1.session("ses_late", next(fx.ws_root.glob("intern_temp/*/BOOT.md")).parent)
-        time.sleep = nap
+        tui = Tui(fx, v1, **kw)
+        time.sleep = tui.nap
         run = call(fx, a2a)
-    assert meta(run)["status"] == "working" and meta(run)["attempts"][0]["session_id"] == "ses_late"
+    m = meta(run)
+    assert m["status"] == "working" and m["attempts"][0]["session_id"] == "ses_1"
+    assert len(tui.sent) == sent
+
+
+def test_an_agent_that_stays_at_work_is_enough_when_sessions_cannot_be_read(fx):
+    v1 = V1(fx)
+    v1.db.write_text("broken", encoding="utf-8")
+    with fx.activate() as a2a:
+        no_herdr_ids(fx)
+        run = call(fx, a2a)
+        prompts = [c for c in fx.herdr.calls if c[:2] == ["agent", "prompt"]]
+    assert meta(run)["status"] == "working" and len(prompts) == 1
+
+
+@pytest.mark.parametrize("messages, want", [
+    ([{"type": "assistant", "finish": "error", "error": {"message": "quota used up"}}], "quota used up"),                  # v2
+    ([{"info": {"role": "assistant", "tokens": {"output": 0}, "error": {"data": {"message": "quota used up"}}}}], "quota used up"),
+    ([{"info": {"role": "assistant", "tokens": {"output": 0}}}], "模型沒有回答"),                                          # still retrying
+    ([{"type": "assistant", "error": {"message": "first try"}}, {"type": "assistant", "tokens": {"output": 3}}], None),
+])
+def test_doctor_sees_that_the_model_did_not_answer(fx, messages, want):
+    f = fx.tmp / "export.json"
+    f.write_text(json.dumps({"messages": messages}), encoding="utf-8")
+    with fx.activate():
+        from a2a_lib.adapters import get_adapter
+        got = get_adapter("opencode").answer_problem(f)
+    assert got is None if want is None else want in got

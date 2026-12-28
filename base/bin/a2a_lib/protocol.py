@@ -335,8 +335,9 @@ def launch(run, meta, agent_key, model, direction):
         strays = [m for m in adapter.inherit_markers() if (ws / m).exists()]
         if strays and cwd_mode == "run" and adapter.reads_above and not_isolated and not extra_env:
             # with cwd_mode ws, a2a itself writes such files there, so it only warns (below)
+            where = "" if ws.resolve() == role_ws(meta["role"]).resolve() else f' --workspace "{ws.as_posix()}"'
             msg = (f"角色工作區有 {agent_key} 會讀的設定，而且它沒有隔離：{strays}（{ws.as_posix()}）。"
-                   f"執行 `a2a doctor --clean-ws {meta['role']}` 搬走再重試")
+                   f"執行 `a2a doctor --clean-ws {meta['role']}{where}` 搬走再重試")
             meta.update(update_meta(run, lambda m: m.update({"status": "launch_failed"})))
             journal(run, f"[a2a] 沒有啟動：{msg}")
             return False, msg

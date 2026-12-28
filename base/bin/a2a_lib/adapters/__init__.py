@@ -342,6 +342,10 @@ class AgentAdapter:
         except OSError as e:
             return f"copy failed: {e}"
 
+    def answer_problem(self, session_file):
+        """doctor --agent: why the model gave no answer, or None (also when this agent's records cannot tell)."""
+        return None
+
     # ---- token usage (a2a usage) ----
     def usage_source(self, att, run_dir):
         """Path of a transcript with token counts for this attempt, or None."""

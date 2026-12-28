@@ -10,7 +10,6 @@ import json
 import os
 import re
 import subprocess
-import time
 from datetime import datetime
 from pathlib import Path, PurePath
 
@@ -201,17 +200,34 @@ class OpenCodeAdapter(AgentAdapter):
         return fill(sc.get("id_format", "a2a{stamp}"), session_vars(cwd, None))
 
     def send_first_prompt(self, herdr_mod, target, pane, text, att, wait_s=8):
-        """1.x makes its session when it takes the first prompt, so a session proves it did. Herdr can still say
-        idle then (seen while 1.x was installing packages: 37 s)."""
-        ok, res, sid = super().send_first_prompt(herdr_mod, target, pane, text, att, wait_s)
-        if ok or not self.v1():
-            return ok, res, sid
-        for _ in range(30):
-            sid = self.discover_session_id(att)
-            if sid:
-                return True, f"taken: session {sid} was made, although Herdr reported no work", sid
-            time.sleep(1)
-        return ok, res, None
+        """Herdr says idle before opencode has drawn its input box, and a prompt sent then is lost (v2.4.4 on a busy
+        computer). Proof is the text in a session of this attempt; that a session exists is not (v2 makes it early).
+        When the session commands do not work, an agent that stays at work counts too, so nothing is sent twice."""
+        working = 0
+
+        def received():
+            nonlocal working
+            known = [att["session_id"]] if att.get("session_id") else []
+            held = self._told(att, known, text) or self._told(att, self._candidates(att)[0], text)
+            if held:
+                return True, held[0]
+            working = working + 1 if herdr_mod.agent_state(target) == "working" else 0
+            return working >= 5, None
+        return herdr_mod.prompt_with_proof(target, pane, text, received)
+
+    def answer_problem(self, session_file):
+        data = json_in(Path(session_file).read_text(encoding="utf-8", errors="replace"), is_export) or {"messages": []}
+        why = None
+        for m in data["messages"]:
+            m = m.get("info") or m
+            if "assistant" not in (m.get("role"), m.get("type")):
+                continue
+            err = m.get("error")
+            if not err and (m.get("tokens") or {}).get("output"):
+                return None
+            if err:
+                why = err.get("message") or (err.get("data") or {}).get("message") or err.get("name") or str(err)[:200]
+        return f"模型沒有回答：{why or '沒有錯誤訊息，可能還在重試（看 screen）'}"
 
     # ---- which session belongs to an attempt
     def _session_cmd(self, name, att, sid=""):
@@ -241,17 +257,12 @@ class OpenCodeAdapter(AgentAdapter):
         data = json_in(text, is_export)
         return (data, None) if data is not None else (None, f"export failed: the output is not JSON: {text.strip()[:80]!r}")
 
-    def find_session(self, att, run=None):
-        """(id or None, problem): the session made in the attempt's folder while the attempt ran.
-
-        Each attempt of a retried run has its own time window. When several sessions fit, only the one that was
-        given this run's BOOT.md counts; otherwise nothing is chosen. The same check always applies when the agent
-        works in the shared workspace folder (cwd_mode ws), where another run may be the one that fits."""
-        run = Path(run or att["cwd"])
+    def _candidates(self, att):
+        """(ids, problem): sessions made in the attempt's folder while the attempt ran."""
         text, problem = self._session_cmd("list", att)
         rows = [] if text is None else json_in(text, lambda v: isinstance(v, list) and all(isinstance(x, dict) for x in v))
         if rows is None:
-            return None, f"cannot read the session list: {text.strip()[:80]!r}"
+            return [], f"cannot read the session list: {text.strip()[:80]!r}"
         cwd = os.path.normcase(Path(att["cwd"]).resolve())
         start = datetime.fromisoformat(att["started"]).timestamp() - START_SLACK_S
         end = datetime.fromisoformat(att["ended"]).timestamp() + START_SLACK_S if att.get("ended") else float("inf")
@@ -259,13 +270,28 @@ class OpenCodeAdapter(AgentAdapter):
                 and not (r.get("parentID") or r.get("parentId"))
                 and os.path.normcase(Path(r["directory"]).resolve()) == cwd
                 and start <= (r.get("created") or 0) / 1000 <= end]
+        return fits, None if fits else (problem or "no session of this folder fits the time of the attempt")
+
+    def _told(self, att, sids, text):
+        """Those of `sids` whose messages contain text."""
+        needle = json.dumps(text, ensure_ascii=False)[1:-1]
+        return [sid for sid in sids
+                if needle in json.dumps((self._export(att, sid)[0] or {}).get("messages"), ensure_ascii=False)]
+
+    def find_session(self, att, run=None):
+        """(id or None, problem): the session made in the attempt's folder while the attempt ran.
+
+        Each attempt of a retried run has its own time window. When several sessions fit, only the one that was
+        given this run's BOOT.md counts; otherwise nothing is chosen. The same check always applies when the agent
+        works in the shared workspace folder (cwd_mode ws), where another run may be the one that fits."""
+        run = Path(run or att["cwd"])
+        fits, problem = self._candidates(att)
         if len(fits) > 1 or (fits and run.resolve() != Path(att["cwd"]).resolve()):
-            boot = json.dumps((run / "BOOT.md").as_posix(), ensure_ascii=False)[1:-1]
-            told = [sid for sid in fits if boot in json.dumps((self._export(att, sid)[0] or {}).get("messages"), ensure_ascii=False)]
+            told = self._told(att, fits, (run / "BOOT.md").as_posix())
             if len(told) != 1:
                 return None, f"cannot tell which session is this attempt's: {fits}"
             fits = told
-        return (fits[0], None) if fits else (None, problem or "no session of this folder fits the time of the attempt")
+        return (fits[0], None) if fits else (None, problem)
 
     def discover_session_id(self, att):
         return self.find_session(att, att.get("run"))[0] if att.get("cwd") else None

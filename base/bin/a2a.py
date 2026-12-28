@@ -206,6 +206,7 @@ def main():
     p = sub.add_parser("doctor", help="diagnostics, cache reindex, workspace cleanup")
     p.add_argument("--reindex", action="store_true", help="rebuild state/active_runs.json from runs.jsonl + meta.json")
     p.add_argument("--clean-ws", nargs="?", const=None, default=False, metavar="ROLE", help="archive residual settings in <role>_temp root to _legacy/")
+    p.add_argument("--workspace", help="with --clean-ws ROLE: this folder instead of the role's usual workspace")
     p.add_argument("--agent", help="run a minimal diagnostic run for an agent")
     p.add_argument("--cwd-mode", choices=["run", "ws"], help="override cwd_mode for --agent diagnostic")
     p.add_argument("--role", help="quick model test: send one prompt with the role's agent/model (no pane, no run)")

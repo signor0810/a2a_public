@@ -414,14 +414,18 @@ def _runs_working_in(ws):
     return out
 
 
-def _doctor_clean_ws(role_name=None):
+def _doctor_clean_ws(role_name=None, workspace=None):
+    if workspace and not role_name:
+        die("--workspace needs the role: a2a doctor --clean-ws <role> --workspace <folder>", 2)
+    if workspace and not Path(workspace).is_dir():
+        die(f"no such folder: {workspace}", 2)
     reg = registry().get("roles") or {}
     targets = [role_name] if role_name else list(reg.keys())
     markers = set(_all_inherit_markers()) | {".a2a"}
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     cleaned, refused = {}, {}
     for r in targets:
-        ws = role_ws(r)
+        ws = Path(workspace).resolve() if workspace else role_ws(r)
         if not ws.exists():
             continue
         using = _runs_working_in(ws)
@@ -507,6 +511,7 @@ def _doctor_agent(agent_key, cwd_mode_override=None):
             if not sid:
                 sid = adapter.discover_session_id(att)
     finally:
+        shown = [line.strip() for line in herdr_mod.screen(pane).splitlines() if line.strip()][-15:]
         herdr("pane", "close", pane)
         time.sleep(1)
 
@@ -519,7 +524,8 @@ def _doctor_agent(agent_key, cwd_mode_override=None):
     sess_ok = bool(session_file) and Path(session_file).exists()
     from a2a_lib.usage import missing, run_usage
     usage = run_usage(run_dir, {"attempts": [{**att, "session_file": session_file}]})
-    overall = (startup == "ready") and bool(prompt_ok) and sess_ok
+    no_answer = adapter.answer_problem(session_file) if sess_ok else None
+    overall = (startup == "ready") and bool(prompt_ok) and sess_ok and not no_answer
     out = {
         "agent": agent_key,
         "cwd_mode": cwd_mode,
@@ -536,9 +542,12 @@ def _doctor_agent(agent_key, cwd_mode_override=None):
         "session_collected": sess_ok,
         "usage": usage["total"],
         "warnings": missing(usage, [att]),
+        "model_error": no_answer,
         "toast": toast_res,
         "ok": overall,
     }
+    if not overall:
+        out["screen"] = shown
     print(json.dumps(out, ensure_ascii=False, indent=2))
     if not overall:
         import sys
@@ -662,7 +671,7 @@ def cmd_doctor(a):
         print(json.dumps({"reindexed": [p.as_posix() for p in active], "count": len(active)}, ensure_ascii=False))
         return
     if getattr(a, "clean_ws", False) is not False:
-        _doctor_clean_ws(a.clean_ws)
+        _doctor_clean_ws(a.clean_ws, getattr(a, "workspace", None))
         return
     if getattr(a, "role", None):
         _doctor_role(a.role, getattr(a, "fallbacks", False), getattr(a, "agent", None), getattr(a, "model", None))
