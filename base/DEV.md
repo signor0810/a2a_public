@@ -67,6 +67,7 @@
 | worker 的 Python 用 UTF-8 | 開 pane 時帶 `PYTHONIOENCODING=utf-8`（`herdr.PANE_ENV`），Windows 主控台印中文不再出錯 | 5.2.2 | `fix/research-latest` |
 | `retry` 用開 run 時的角色 | `call` 時凍結角色，放在 worker 的 run 之外；`retry`、回饋上限、閒置提醒、`can_call` 都從這份讀（ENGINE_CONTRACT §5） | 5.3.0 | E-10 |
 | 驗收用開 run 時的檢查 | `verify:` 從凍結的角色讀；雜湊不符就不驗收；改 `meta.json` 的角色名稱沒有作用 | 5.3.0 | E-11 |
+| run 裡沒有回歸案例 | 角色的 `evals/` 不進快照和凍結版，也不影響角色 sha；`new-role` 照樣帶 | 5.3.0 | E-12 |
 
 ## 怎麼測試
 

@@ -18,7 +18,8 @@ from a2a_lib.store import (
 
 NAME_RE = r"[a-z][a-z0-9_-]{0,30}"
 # development files never travel to a new role; README.md is not part of a role package
-_SKIP_TOP = {*SNAPSHOT_SKIP_TOP, "README.md", "REVIEW.md", ".a2a_snapshot.json"}
+# (evals/ stays out of runs, but its benchmarks do travel; only evals/cases belongs to the source role, see _ignore)
+_SKIP_TOP = {*SNAPSHOT_SKIP_TOP, "README.md", "REVIEW.md", ".a2a_snapshot.json"} - {"evals"}
 _KEEP_DIRS = ("skills", "tools", "memory", "evals")
 _GITIGNORE = [("# review session 的暫存材料清單（不進 git）", ["REVIEW.md"]),
               ("# 開發用與大型檔案（不進 git）", ["_improve/", ".claude/", ".agents/", f"{ASSETS_DIR}/"])]

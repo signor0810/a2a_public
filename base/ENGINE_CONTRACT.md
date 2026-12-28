@@ -87,10 +87,10 @@
 
 ## 5. 快照（`store.SNAPSHOT_SKIP_TOP`）
 
-- 角色包**頂層**的 `.git`、`assets/`、`DEV.md`、`DEV_PENDING.md`、`_improve/`、`.claude/`、`.agents/` 不進快照。
+- 角色包**頂層**的 `.git`、`assets/`、`DEV.md`、`DEV_PENDING.md`、`_improve/`、`.claude/`、`.agents/`、`evals/` 不進快照。
 - 任何深度的 `.git` 也不進；`skills/a2a` 由引擎版本取代。
-- 版本 sha 與 DIRTY 只看會進快照的內容，所以改開發檔不會改版本。
-- 同樣的清單不會被 `new-role` 帶到新角色（另外再略過 `README.md`、`REVIEW.md`、`evals/cases`）。
+- 版本 sha 與 DIRTY 只看會進快照的內容，所以改開發檔或 `evals/` 不會改版本。
+- 同樣的清單不會被 `new-role` 帶到新角色，但 `evals/` 會帶（`evals/cases` 除外）；另外再略過 `README.md`、`REVIEW.md`。
 
 ### 凍結的角色（`frozen.py`）
 

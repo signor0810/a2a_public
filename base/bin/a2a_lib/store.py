@@ -145,7 +145,7 @@ ACTIVE = {"starting", "working", "waiting_caller", "waiting_child", "needs_human
 TEAM_FILE = "a2a_team.yaml"
 ASSETS_DIR = "assets"
 # Top-level entries of a role package that never enter a run: git data, assets and development files.
-SNAPSHOT_SKIP_TOP = (".git", ASSETS_DIR, "DEV.md", "DEV_PENDING.md", "_improve", ".claude", ".agents")
+SNAPSHOT_SKIP_TOP = (".git", ASSETS_DIR, "DEV.md", "DEV_PENDING.md", "_improve", ".claude", ".agents", "evals")
 
 _log_run = None
 _HOST = socket.gethostname()

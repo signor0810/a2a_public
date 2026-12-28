@@ -74,6 +74,45 @@ def test_retry_uses_the_role_from_the_start(fx, state):
     assert (m["attempts"][-1]["agent"], m["status"]) == ("agy", "working")
 
 
+def test_run_has_no_regression_answers(fx):
+    pkg = fx.roles_root / "runner"
+    answer = pkg / "evals" / "cases" / "c1" / "result.md"
+    answer.parent.mkdir(parents=True)
+    answer.write_text("THE ANSWER", encoding="utf-8")
+    (pkg / "skills" / "run-and-capture" / "evals").mkdir()      # only the top-level folder is left out
+    (pkg / "skills" / "run-and-capture" / "evals" / "x.md").write_text("part of the skill", encoding="utf-8")
+    with fx.activate() as a2a:
+        run = call(fx, a2a)
+        copy = fx.root / "state" / "frozen" / "pkg" / frozen_dirs(fx)[0]
+        for root in (run, copy):
+            assert not [p for p in root.rglob("*") if p.is_file() and "THE ANSWER" in p.read_text(encoding="utf-8", errors="replace")]
+        assert (run / "role" / "skills" / "run-and-capture" / "evals" / "x.md").is_file()
+
+
+def test_eval_cases_do_not_change_the_role_version(fx):
+    pkg = fx.roles_root / "runner"
+    with fx.activate() as a2a:
+        before = meta(call(fx, a2a))
+        (pkg / "evals").mkdir(exist_ok=True)
+        (pkg / "evals" / "case.md").write_text("x", encoding="utf-8")
+        after = meta(call(fx, a2a))
+        commit(pkg)
+        committed = meta(call(fx, a2a))
+    for m in (after, committed):
+        assert (m["role_sha"], m["role_dirty"]) == (before["role_sha"], False)
+
+
+def test_new_role_still_gets_evals_without_the_cases(fx):
+    src = fx.roles_root / "runner" / "evals"
+    for rel in ("bench/b1.md", "cases/c1/result.md"):
+        (src / rel).parent.mkdir(parents=True, exist_ok=True)
+        (src / rel).write_text("x", encoding="utf-8")
+    with fx.activate() as a2a:
+        fx.run_cli(a2a, ["new-role", "demo", "--from", "runner"])
+    new = fx.roles_root / "demo" / "evals"
+    assert (new / "bench" / "b1.md").is_file() and not (new / "cases" / "c1").exists()
+
+
 def test_retry_fallback_comes_from_the_start(fx):
     with fx.activate() as a2a:
         run = call(fx, a2a, "intern")

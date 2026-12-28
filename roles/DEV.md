@@ -19,7 +19,7 @@
 | `skills/<name>/SKILL.md` | 固定流程 | 是（同步到 agent 的 skill 目錄） |
 | `tools/` | 可重用腳本與檢查 | 是 |
 | `LESSONS.md`、`memory/` | 跨專案經驗（執行中唯讀） | 是 |
-| `evals/` | 回歸案例 `cases/` | 是 |
+| `evals/` | 回歸案例 `cases/` | 否（worker 不該看到答案） |
 | `mcp.json` | 角色專屬 MCP（沒有就不放） | 是 |
 | `CHANGELOG.md` | 版本紀錄 | 是 |
 | `DEV.md`、`DEV_PENDING.md` | 開發筆記與待辦 | 否 |
