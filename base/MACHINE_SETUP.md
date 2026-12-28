@@ -53,6 +53,7 @@ worker 只載入角色快照和 a2a 寫進 run 資料夾的設定。你個人的
 |---|---|---|
 | Claude Code | 啟動參數＋每個 run 的設定檔；沿用你的登入 | 不用 |
 | OpenCode（v2、1.x） | 乾淨的家目錄 `<agent_home>/opencode`，只從你的設定帶入 provider 和 model | 不用；用帳號登入的才要處理，見下面 |
+| Hermes | a2a 自己的資料夾 `<agent_home>/hermes`，只帶入 provider、model 和 API key | 不用；第一次會裝約 900 MB 的環境，先跑一次 `a2a doctor --agent hermes` |
 | agy | 乾淨的家目錄 `<agent_home>/agy`；run 資料夾放一個空的 `.hg`，讓它不再往上層找 | 登入一次，見下面 |
 | Cursor | 還沒有驗證過的做法 | 無 |
 
@@ -63,6 +64,13 @@ agy 登入一次（Linux／macOS）：
 ```bash
 mkdir -p ~/a2a/agent_home/agy
 HOME=~/a2a/agent_home/agy agy      # 登入後離開
+```
+
+用 Hermes 派工（當呼叫者）：用 `hermes --tui` 啟動，並在你自己的 Hermes `config.yaml` 加上下面的設定，否則通知會送到別的 pane。`a2a team check --write-guide` 會提醒還缺哪幾個。
+
+```yaml
+terminal:
+  client_env_passthrough: [HERDR_ENV, HERDR_PANE_ID, HERDR_TAB_ID, HERDR_WORKSPACE_ID, HERDR_SOCKET_PATH, HERDR_BIN_PATH]
 ```
 
 OpenCode 1.x 或衍生版：

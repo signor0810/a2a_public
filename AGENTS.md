@@ -29,7 +29,7 @@
 用 `a2a dev <role>`，不要直接開 `claude` 或 `agy`：直接開會載入 home 的 skill，和 worker 看到的不一樣。
 
 ## 6. 支援範圍
-- agent：Claude 第一、AGY 第二，兩個都要通過；cursor、opencode 盡力支援。
+- agent：Claude 第一、AGY 第二，兩個都要通過；cursor、opencode、hermes 盡力支援。
 - 平台：Windows 為主，Linux 也要能跑。路徑用 `pathlib`，不寫死磁碟代號（每台不同的值放本機設定檔，見 `base/MACHINE_SETUP.md`）。
 
 ## 7. Python、測試、commit

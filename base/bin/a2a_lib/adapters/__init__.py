@@ -414,6 +414,7 @@ def get_adapter(key):
     from a2a_lib.adapters.claude import ClaudeAdapter
     from a2a_lib.adapters.agy import AgyAdapter
     from a2a_lib.adapters.cursor import CursorAdapter
+    from a2a_lib.adapters.hermes import HermesAdapter
     from a2a_lib.adapters.opencode import OpenCodeAdapter
 
     mapping = {
@@ -421,6 +422,7 @@ def get_adapter(key):
         "agy": AgyAdapter,
         "cursor": CursorAdapter,
         "opencode": OpenCodeAdapter,
+        "hermes": HermesAdapter,
     }
     cls = mapping.get(key)
     if not cls:
@@ -429,4 +431,4 @@ def get_adapter(key):
 
 
 def all_adapters():
-    return [get_adapter(k) for k in ("claude", "cursor", "opencode", "agy") if k in (CFG.get("agents") or {})]
+    return [get_adapter(k) for k in ("claude", "cursor", "opencode", "agy", "hermes") if k in (CFG.get("agents") or {})]

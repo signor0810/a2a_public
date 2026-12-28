@@ -112,7 +112,7 @@ def _emit_alerts(run, alerts_to_send):
             pending_rings.append((
                 what,
                 rec["seq"],
-                f"[A2A] alert from a2a（{m['run_id']}）：請讀 {path.as_posix()}",
+                f"[A2A] alert from a2a（{m['run_id']}）：請讀 {path.as_posix()} 。",
                 m["role"],
                 m["run_id"],
                 m.get("pane"),
@@ -709,7 +709,7 @@ def cmd_send(a):
         info["caller_role"] = m["caller"]["role"]
 
     update_meta(run, _prepare_send)
-    ring_text = f"[A2A] {a.type} from {info['caller_role'] or 'caller'}：請讀 {info['path'].as_posix()}"
+    ring_text = f"[A2A] {a.type} from {info['caller_role'] or 'caller'}：請讀 {info['path'].as_posix()} 。"
     ok, res = _deliver_after_lock(run, "callee", info["seq"], ring_text, target=info["target"])
     print(json.dumps({"seq": info["seq"], "file": info["path"].as_posix(), "delivered": ok, "note": None if ok else _undelivered(res)}, ensure_ascii=False))
 
@@ -1124,10 +1124,10 @@ def cmd_reply(a):
     if a.type == "progress" and not a.ring:
         ok, res = False, "progress is not rung"
     else:
-        ring_text = f"[A2A] {a.type} from {info['role']}（{info['run_id']}）：請讀 {info['path'].as_posix()}"
+        ring_text = f"[A2A] {a.type} from {info['role']}（{info['run_id']}）：請讀 {info['path'].as_posix()} 。"
         if a.type == "result":      # the caller may be a worker (TOOL works anywhere) or the top-level pane
             tool = TOOL if info["parent_run"] else master_tool()
-            ring_text += f" （驗收後結案：{tool} close {info['run_id']} --verdict accepted，不採用改 rejected）"
+            ring_text += f"（驗收後結案：{tool} close {info['run_id']} --verdict accepted，不採用改 rejected）"
         ok, res = _deliver_after_lock(run, "caller", info["rec"]["seq"], ring_text)
     if info["parent_run"] and a.type != "progress":
         def _wake_parent(pm):

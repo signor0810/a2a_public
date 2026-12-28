@@ -37,7 +37,8 @@
 | `bin/a2a_lib/budget.py` | 預算、派工前預檢、版本、`verify`、`save-eval` |
 | `bin/a2a_lib/herdr.py` | 唯一呼叫 `herdr` 的地方；門鈴、信任對話框 |
 | `bin/a2a_lib/usage.py` | transcript 的 token 解析 |
-| `bin/a2a_lib/adapters/` | `__init__.py` 共同介面與 deny 規則；`claude.py`、`agy.py`、`cursor.py`、`opencode.py` |
+| `bin/a2a_lib/adapters/` | `__init__.py` 共同介面與 deny 規則；`claude.py`、`agy.py`、`cursor.py`、`opencode.py`、`hermes.py` |
+| `bin/a2a_lib/hermes_guard.py` | Hermes 每次用工具前執行的檢查（禁寫清單） |
 | `skills/a2a/` | 引擎提供給可派工角色的手冊 |
 | `tests/` | pytest 執行；`conftest.py`（在 repo 副本上跑 CLI）與 `fixtures.py`（unittest 寫法、假的 Herdr） |
 | `a2a.config.yaml` | 每台電腦共用的設定 |
@@ -93,6 +94,7 @@
 | 實測過的組合 | ENGINE_CONTRACT §13；測了新的組合就更新 | 5.7.0 | E-26 |
 | 記下每項設定的來源 | `meta.json` 的 `settings`、`attempts[].chosen_by`（ENGINE_CONTRACT §4） | 5.8.0 | E-27 |
 | 交件通知附上結案指令 | ENGINE_CONTRACT §9 | 5.8.0 | E-29 |
+| 支援 Hermes | 呼叫者和 worker；每個 attempt 一個 profile（ENGINE_CONTRACT §7～§9、§13） | 5.9.0 | E-34 |
 
 ## 怎麼測試
 

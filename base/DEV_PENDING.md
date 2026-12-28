@@ -27,19 +27,13 @@
 | 做到一半掛了、額度用完 | `retry` | 原本的 run |
 | 改了角色內容，要試跑 | `call --candidate` | 另一個工作區，不產生待處理的卡 |
 
-第 1 批（E-10～E-14）、第 2 批（E-15、E-16、E-32 的兩項）、第 3 批（E-17～E-21、E-28）、第 4 批（E-22～E-26）、第 5 批（E-27、E-29）已完成，見 [DEV.md](DEV.md)「已有的功能」。
+第 1 批（E-10～E-14）、第 2 批（E-15、E-16、E-32 的兩項）、第 3 批（E-17～E-21、E-28）、第 4 批（E-22～E-26）、第 5 批（E-27、E-29）、Hermes 轉接（E-34）已完成，見 [DEV.md](DEV.md)「已有的功能」。
 
 ### Grok 轉接（另一個分支，等實測）
 
 | id | 項目 | 做法 | 完成條件 |
 |---|---|---|---|
 | E-35 | Grok 轉接層（呼叫者和 worker） | Cursor CLI 會自動換成 Grok，`cursor-agent` 也改指到它。以 cursor 轉接為底，先實測再改這幾處：對話編號（用 `--session-id` 指定）、唯讀保護（用 Grok 的 deny 規則，文件沒提到會讀 `.cursor/cli.json`）、自動核准、信任資料夾、MCP、用量。舊的 cursor 轉接保留；`cursor-agent` 其實是 Grok 時要報錯，不能照跑 | Grok 呼叫 opencode、Claude 呼叫 Grok 各跑完 call → feedback → retry → close；Grok worker 改角色檔被拒；用量有數字 |
-
-### 第 5 批之後
-
-| id | 項目 | 狀態 |
-|---|---|---|
-| E-34 | Hermes 轉接層（呼叫者和 worker） | 列入支援目標，先不動工。已知 Herdr 常把工作中的 Hermes 顯示成 idle，確認送達和完成不能只看狀態 |
 
 ### 支援目標（2026-12-28 使用者決定）
 

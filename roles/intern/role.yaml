@@ -1,5 +1,5 @@
 name: intern
-version: 10
+version: 11
 purpose: >
   基礎通用角色（Intern），亦作為建立任何專業角色的標準起點範本。
   由 `a2a call intern` 啟動執行通用任務（最上層 pane 或其他角色都可以叫），並在專案隊伍內協調其他角色；專業化時複製本包並按需填入 skills、mcp 與 assets。
@@ -54,7 +54,7 @@ runtime:
   fallbacks:                      # 只在 a2a retry --fallback 時依序嘗試
     - {agent: agy, model: null}
     - {agent: cursor, model: null}
-  allowed_agents: [claude, agy, cursor, opencode]
+  allowed_agents: [claude, agy, cursor, opencode, hermes]
   permission_mode: auto           # auto = 工作區內預設核准；ask = 在 pane 裡逐一確認
 
 # ------------------------------------------------------------------

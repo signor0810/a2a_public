@@ -4,6 +4,7 @@ Supported sources (2026-12-07):
   claude   : Claude Code transcript .jsonl  — assistant lines carry message.usage
   agy      : brain/<conversation>/.system_generated/logs/transcript_full.jsonl — PLANNER_RESPONSE lines
   opencode : `opencode session export` JSON — messages[].tokens (v1: messages[].info.tokens)
+  hermes   : the JSON a2a writes from its database (adapters/hermes.py) — sums per session and model
   cursor   : no token data in its chat store → reported as unsupported
 Field meaning (same across agents):
   input        new input tokens not served from cache (claude: input_tokens; agy: input_tokens)
@@ -117,10 +118,29 @@ def parse_opencode(path):
     return s
 
 
+def parse_hermes(path):
+    """Hermes keeps sums per model, not single calls: peak_context is unknown. Its output count includes thinking."""
+    try:
+        rows = json.loads(Path(path).read_text(encoding="utf-8", errors="replace"))["usage"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    s = empty()
+    for r in rows:
+        s["calls"] += r.get("api_call_count") or 0
+        for k, col in (("input", "input_tokens"), ("cache_create", "cache_write_tokens"), ("cache_read", "cache_read_tokens"),
+                       ("output", "output_tokens")):
+            s[k] += r.get(col) or 0
+        if r.get("model") and r["model"] not in s["models"]:
+            s["models"].append(r["model"])
+    s["peak_context"] = None
+    s["not_reported"] = ["peak_context"]
+    return s
+
+
 def detect(path):
     p = Path(path)
     if p.suffix == ".json":
-        return "opencode"
+        return "hermes" if '"agent": "hermes"' in p.read_text(encoding="utf-8", errors="replace")[:200] else "opencode"
     for d in _iter_jsonl(p):
         if d.get("type") == "PLANNER_RESPONSE" or "step_index" in d:
             return "agy"
@@ -129,7 +149,7 @@ def detect(path):
     return None
 
 
-PARSERS = {"claude": parse_claude, "agy": parse_agy, "opencode": parse_opencode}
+PARSERS = {"claude": parse_claude, "agy": parse_agy, "opencode": parse_opencode, "hermes": parse_hermes}
 
 
 def parse_file(path, kind=None):
@@ -152,7 +172,7 @@ def merge(a, b):
     nr = list(dict.fromkeys((a.get("not_reported") or []) + (b.get("not_reported") or [])))
     if nr:
         out["not_reported"] = nr  # some part of this sum did not report these fields
-    out["peak_context"] = max(a.get("peak_context", 0), b.get("peak_context", 0))
+    out["peak_context"] = max(a.get("peak_context") or 0, b.get("peak_context") or 0) or None
     out["models"] = list(dict.fromkeys((a.get("models") or []) + (b.get("models") or [])))
     return out
 
@@ -176,7 +196,7 @@ def run_usage(run_dir, meta):
         src = attempt_source(att, run_dir)
         if not src:
             row["status"] = "unsupported" if att.get("agent") == "cursor" else "no transcript"
-            if att.get("session_file"):
+            if att.get("session_file") and not Path(att["session_file"]).exists():
                 row["problem"] = str(att["session_file"])       # what went wrong when it was collected
         else:
             s, kind = parse_file(src, att.get("agent") if att.get("agent") in PARSERS else None)
@@ -206,7 +226,7 @@ def missing(usage, attempts):
     for r in (usage or {}).get("attempts") or []:
         if r.get("status") == "unsupported" or r.get("n") in never_worked:
             continue
-        if r.get("status") != "ok" or (r.get("agent") == "opencode" and not r.get("calls")):
+        if r.get("status") != "ok" or (r.get("agent") in ("opencode", "hermes") and not r.get("calls")):
             why = r.get("problem") or (r["status"] if r.get("status") != "ok" else "the export has no token counts")
             out.append(f"{MISSING}attempt {r.get('n')}（{r.get('agent')}）：{why}")
     return out
@@ -225,7 +245,7 @@ def fmt_row(label, s):
         return f"{label:<44} —"
     tail = "  (mixed agents)" if s.get("mixed_agents") else ""
     return (f"{label:<44} {s['calls']:>5} {_n(s, 'input', 10)} {_n(s, 'cache_create', 10)} {_n(s, 'cache_read', 12)} "
-            f"{_n(s, 'output', 9)} {s['peak_context']:>9,}{tail}")
+            f"{_n(s, 'output', 9)} {_n(s, 'peak_context', 9)}{tail}")
 
 
 LEGEND = "— = not reported by that CLI; * = partial sum (some rows did not report it); (mixed agents) = do not compare this total"

@@ -10,7 +10,7 @@ description: "Use the a2a CLI as a caller: dispatch a task to another role (a2a 
 worker 端（收任務、reply、retro）的規範在 BASE_AGENT.md；這個 skill 是**派工與驗收**這一端。
 
 ## 指令在哪裡打
-- **用你自己的 shell 工具執行**（Claude Code 的 Bash、agy 的 run_command、Cursor／OpenCode 的 shell）。a2a 靠環境變數 `HERDR_PANE_ID` 認出「你這個 pane」，你的 shell 工具繼承了它，所以門鈴會回到你這裡。
+- **用你自己的 shell 工具執行**（Claude Code 的 Bash、agy 的 run_command、Cursor／OpenCode 的 shell、Hermes 的 terminal）。a2a 靠環境變數 `HERDR_PANE_ID` 認出「你這個 pane」，你的 shell 工具繼承了它，所以門鈴會回到你這裡。
 - 人類也可以在 Claude Code 對話框打 `! a2a ...`，效果相同。
 - 不要在另一個普通終端機 pane 打：那個 pane 會變成 caller，回覆的門鈴會送到那裡，不是你。
 - 指令名稱：BOOT.md 寫的完整路徑 `python <a2a.py>`；最上層若已把 a2a 放上 PATH，就是 `a2a`。

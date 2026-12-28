@@ -59,3 +59,6 @@ agents:
   opencode:
     command_bin: opencode
     cwd_mode: run
+  hermes:
+    command_bin: hermes
+    cwd_mode: run

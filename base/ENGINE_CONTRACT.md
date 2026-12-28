@@ -150,19 +150,29 @@ worker 只載入角色快照和 a2a 寫進 run 的設定。沒隔離成功時照
 
 **opencode**（`adapters/opencode.py`）：乾淨的家目錄，只帶入 provider 和 model。**cursor**：沒有驗證過的隔離方法。
 
+**hermes**（`adapters/hermes.py`，0.23.5 在 Linux 實測）
+- Hermes 每個資料夾有一個共用的背景程式（gateway），真正的工作在那裡做：關 pane 不會停，環境變數也是第一個啟動它的人的。所以 a2a 用自己的資料夾 `<agent_home>/hermes/.hermes`，每個 attempt 開一個 profile（`a2a-<編號>`），設定、對話、skill 各自獨立。
+- 只帶入個人設定的 provider、model、`reasoning_effort`，以及 `.env` 裡名稱以 `_API_KEY`、`_BASE_URL` 結尾的行；這兩個檔只有本人能讀。`auth.json` 用連結共用。個人的 hook、MCP、記憶、skill、聊天平台的 token 都不帶。
+- run 的變數靠 `terminal.client_env_passthrough` 交給工具；少了它，worker 會拿到別的 run 的 `A2A_RUN_DIR`。
+- `close`、`retry` 先停掉工作，把對話寫成 `sessions/a<N>_hermes.json`，再刪掉 profile；最後一個 profile 刪掉時也停掉背景程式。只關 pane 不結案，工作會繼續。
+- 隔離不能關（忽略 `isolate: false`），因為保護角色包的規則寫在 profile 裡。
+- 第一次啟動會替這個資料夾裝 Python 環境（約 900 MB，要連網；有快取時約半分鐘）。
+
 ## 8. 各 agent 能力
 
-| 能力 | claude | agy | cursor | opencode |
-|---|---|---|---|---|
-| skill 目錄 | `.claude/skills` | `.agents/skills` | `.cursor/skills` | `.opencode/skills` |
-| 角色 MCP | 有 | 有 | 有 | 有 |
-| deny 規則 | 檔案＋shell 指令 | 檔案＋指令 | 檔案寫入 | 檔案編輯（1.x 加 shell 指令） |
-| 列得出 model（派工前檢查） | 否 | 是 | 是 | 是 |
-| 確認收到第一句話 | Herdr 狀態 | 自己的 log（§9） | Herdr 狀態 | 對話裡有沒有這句話（§9） |
-| session id | 引擎指定 | 自己的 log、Herdr 回報，或從 transcript 找 | 預先建立 | 引擎產生（1.x 事後找，§10） |
-| token 用量 | 有 | 有 | 無 | 有 |
-| 隔離（§7） | 有 | 登入後有 | 無 | 有 |
-| `a2a dev` | 有 | 有 | 無 | 無 |
+| 能力 | claude | agy | cursor | opencode | hermes |
+|---|---|---|---|---|---|
+| skill 目錄 | `.claude/skills` | `.agents/skills` | `.cursor/skills` | `.opencode/skills` | `.hermes/skills` |
+| 角色 MCP | 有 | 有 | 有 | 有 | 有 |
+| deny 規則 | 檔案＋shell 指令 | 檔案＋指令 | 檔案寫入 | 檔案編輯（1.x 加 shell 指令） | 檔案＋所有會執行指令的工具（`hermes_guard.py`） |
+| 列得出 model（派工前檢查） | 否 | 是 | 是 | 是 | 否 |
+| 確認收到第一句話 | Herdr 狀態 | 自己的 log（§9） | Herdr 狀態 | 對話裡有沒有這句話（§9） | 對話裡有沒有這句話 |
+| session id | 引擎指定 | 自己的 log、Herdr 回報，或從 transcript 找 | 預先建立 | 引擎產生（1.x 事後找，§10） | 對話資料庫 |
+| token 用量 | 有 | 有 | 無 | 有 | 有（沒有 `peak_context`） |
+| 隔離（§7） | 有 | 登入後有 | 無 | 有 | 有 |
+| `a2a dev` | 有 | 有 | 無 | 無 | 無 |
+
+Hermes 沒有路徑規則，所以用它的 `pre_tool_call` hook 執行 `hermes_guard.py`：寫檔工具的目標在禁寫清單裡就拒絕；其他工具（唯讀的除外）只要參數提到角色包的路徑就拒絕。相對路徑會改寫成以 run 資料夾為準的完整路徑。腳本出錯時 Hermes 會拒絕那次呼叫。
 
 轉接層的指令模板與路徑可在設定檔的 `agents.<agent>.*` 覆寫。
 
@@ -185,8 +195,11 @@ opencode（v2、1.x）也會在 Herdr 報 `idle` 之後才畫好輸入框，電�
 - 畫面上出現輸入框才送（`agents.opencode.input_box`，預設 `┃`，v2 和 1.x 都有）。更早打進去的字只會印在 shell 畫面上，之後就消失。等 `launch_timeout_s` 仍沒看到就照送，並在 `journal.md` 註明；衍生版的輸入框長得不同時改這個設定。
 - 對話指令不能用的版本：連續幾次看到 Herdr 顯示 `working` 也算收到，避免重送。
 
+hermes 啟動要十幾秒，但 Herdr 很早就報 `idle`：等 TUI 的狀態列出現 `ready` 才送，證據是 profile 的對話資料庫裡有這句話。一定要用 `--tui`：一般介面（`--cli`）工作時 Herdr 一直報 `idle`。工作中收到的門鈴會排隊，不打斷。
+
 ### 送出後沒有開始工作
 
+- 門鈴不以路徑結尾（後面加「 。」）：Hermes 會替結尾的路徑跳出補完選單，第一個 Enter 只會選項目，不會送出。
 - 輸入框顯示 `[Pasted …]`（opencode、Claude 貼上文字時的樣子）等於那句話還在，只按 Enter，不再貼一次。
 - 交件（`result`）的門鈴後面附結案指令，仍是一行：呼叫者是 worker 時用完整路徑，是最上層時用設定檔的 `master_tool`。其他種類不附。
 - 門鈴：每 8 秒看一次，先補按兩次 Enter；那句話還在輸入框就再補兩次。仍沒開始就記為 `pending`，之後補送同一句時，還在輸入框就只按 Enter。
@@ -270,9 +283,10 @@ opencode（v2、1.x）也會在 Herdr 報 `idle` 之後才畫好輸入框，電�
 | opencode 1.x | 沒測過 | DGX（公開的 1.19.6，獨立 HOME）：呼叫者是 Claude，整段；改角色檔被拒。衍生版沒測過 |
 | Cursor（舊版 CLI） | DGX（2026.12.23）：整段（worker 是 opencode，第一次開機失敗，自己 `retry` 成功）；Windows：整段（worker 是 Claude、agy） | 只測過工作區有殘留設定時會被擋 |
 | Grok | DGX（2.0.25）：整段（worker 是 opencode） | 轉接層還沒進 `main`（E-35） |
-| Hermes | 沒測過（E-34） | 沒測過 |
+| Hermes（`--tui`） | DGX（0.23.5，本機 Qwen4）：整段（worker 是 Claude） | DGX（0.23.5，本機 Qwen4）：整段，呼叫者是 Claude；改引擎檔、用指令讀角色檔被拒；工作到一半 `close`，工作有停；`retry` 換新 profile |
 
 - 改引擎檔只試過編輯工具，沒試 shell（本來就不擋）。
 - 電腦很忙時：DGX 測過開 20 次 opencode 和送 4 次退回，都送到。Windows 沒測。
-- `retry`：真的 worker 上只有上面兩次（Cursor 呼叫 opencode、Claude 換成 agy）；其餘只有自動測試。
+- `retry`：真的 worker 上只有上面三次（Cursor 呼叫 opencode、Claude 換成 agy、Hermes 重開）；其餘只有自動測試。
 - 角色的 MCP server：這張表沒有涵蓋。
+- Hermes 沒測過：Windows、OAuth 登入的模型、`permission_mode: ask`、從 `--cli` 介面派工（門鈴會重複送）。

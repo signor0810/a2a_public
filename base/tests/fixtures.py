@@ -131,6 +131,7 @@ class IsolatedA2A:
         self._patches = []
         self._orig_uuid4 = uuid.uuid4
         self.model_lists = {}
+        self.hermes_calls = []
 
     def setup(self):
         self.root.mkdir()
@@ -198,6 +199,7 @@ class IsolatedA2A:
                     "default_model": "opencode/big-pickle",
                     "cwd_mode": "ws",
                 },
+                "hermes": {"command_bin": "hermes", "cwd_mode": "run"},
             },
         }
         import yaml
@@ -283,7 +285,7 @@ class IsolatedA2A:
             },
             "runtime": {"default": {"agent": "claude", "model": "sonnet"},
                         "fallbacks": [{"agent": "cursor", "model": None}],
-                        "allowed_agents": ["claude", "cursor", "opencode", "agy"], "permission_mode": "auto"},
+                        "allowed_agents": ["claude", "cursor", "opencode", "agy", "hermes"], "permission_mode": "auto"},
             "memory": {"read": ["LESSONS.md", "memory/"], "write_during_run": False},
             "limits": {"max_feedback_rounds": 3, "idle_alert_min": 15},
         }, sort_keys=False), encoding="utf-8")
@@ -331,7 +333,7 @@ class IsolatedA2A:
             "vars": [],
             "runtime": {"default": {"agent": "claude", "model": "sonnet"},
                         "fallbacks": [{"agent": "agy", "model": None}],
-                        "allowed_agents": ["claude", "agy", "cursor", "opencode"], "permission_mode": "auto"},
+                        "allowed_agents": ["claude", "agy", "cursor", "opencode", "hermes"], "permission_mode": "auto"},
             "memory": {"read": ["LESSONS.md", "memory/"], "write_during_run": False},
             "limits": {"max_feedback_rounds": 3, "idle_alert_min": 15},
         }, sort_keys=False), encoding="utf-8")
@@ -410,7 +412,7 @@ class IsolatedA2A:
 
         env_backup = dict(os.environ)
         for k in list(os.environ):      # nothing of the session or machine that runs the tests may leak in
-            if k.startswith(("A2A_", "HERDR_", "XDG_")):
+            if k.startswith(("A2A_", "HERDR_", "HERMES_", "XDG_")):
                 del os.environ[k]
         home = self.tmp / "home"        # never read the real user settings
         home.mkdir(exist_ok=True)
@@ -445,6 +447,8 @@ class IsolatedA2A:
                 if listing is None:  # default: the CLI "cannot list" -> preflight skips the name check
                     return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="")
                 return subprocess.CompletedProcess(cmd, 0, stdout=listing, stderr="")
+            if isinstance(cmd, (list, tuple)) and Path(cmd[0]).stem == "hermes":
+                return subprocess.CompletedProcess(cmd, 0, stdout=fixture.hermes(cmd[1:], kwargs["env"]), stderr="")
             if isinstance(cmd, str) and "opencode session list" in cmd:
                 kwargs["stdout"].write(b"[]\n")
                 return subprocess.CompletedProcess(cmd, 0, stderr="")
@@ -480,6 +484,14 @@ class IsolatedA2A:
             uuid.uuid4 = self._orig_uuid4
             os.environ.clear()
             os.environ.update(env_backup)
+
+    def hermes(self, args, env):
+        """The `hermes` commands a2a uses; calls are kept with the data folder they were for."""
+        home = Path(env["HERMES_HOME"])
+        self.hermes_calls.append((" ".join(args), home, env))
+        if args[:2] == ["profile", "delete"]:
+            shutil.rmtree(home / "profiles" / args[2], ignore_errors=True)
+        return ""
 
     def run_cli(self, a2a_mod, argv):
         class _CapIO(io.StringIO):
