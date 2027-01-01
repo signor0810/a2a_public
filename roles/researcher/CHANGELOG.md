@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v4 (2027-01-01)
+- `tools/check_summary.py`、`ROLE.md`：result 多一節「最大值」，寫出最大值在哪個表，以及表和附錄看了幾個、共幾個；沒看完又沒寫「已查範圍內」就不過。任務沒問大小時要寫「不適用」和理由，不能整節省略。
+- `tools/check_summary.py`、`ROLE.md`：退件後 result 多一節「修訂」，列出「舊」→「新」；舊的說法還留在附錄或別處就不過。
+- 新測試 `tools/tests/test_check_summary.py`；新案例 `evals/cases/max-in-appendix/`。
+- 根據：run `20261228-044151_claude-sonnet_6b56`。v3 的文字規則沒有東西檢查：成品把正文的 19,936 當成那篇的規模，引用到 Table 4，沒提 Table 5 的 33,613,387，也沒說哪些表沒看；同一個 run 退件後附錄和前文矛盾。
+
 ## v3 (2026-12-28)
 - `role.yaml`：Claude 的預設模型寫死成 `claude-sonnet-5-6`。只寫 `sonnet` 時，不同版本的 Claude Code 會對到不同模型（同一天 Windows 是 5.6、DGX 是 5.5）。
 - 新 skill `rs-find-latest` 和工具 `tools/arxiv_find.py`：找最新論文時也搜本文、列出沒有 HTML 的、照日期取。

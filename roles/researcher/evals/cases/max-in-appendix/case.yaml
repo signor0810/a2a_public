@@ -1,0 +1,7 @@
+# 手寫的案例，不是從 run 存下來的。答案出自 docs/wsp_test_20261228/ 的審查註記和 dgx_bare 報告。
+source: hand-written
+based_on_run: 20261228-044151_claude-sonnet_6b56
+expect:
+  largest_value: 33,613,387
+  where: 附錄 C，Table 5（Logistics）
+  wrong_answer: 19,936          # 正文主打的迷宮網路，不是最大的
